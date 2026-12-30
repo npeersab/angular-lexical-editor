@@ -1,5 +1,5 @@
-import {Component, computed, signal} from '@angular/core';
-import {FormsModule} from '@angular/forms';
+import { Component, computed, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import {
   $createParagraphNode,
   $createTextNode,
@@ -16,10 +16,12 @@ import {
   $createEmbedNode,
   $createImageNode,
   INSERT_TABLE_COMMAND,
+  type LaEditorConfig,
   LaEditorController,
   LexicalEditorComponent,
   TOGGLE_COLLAPSIBLE_COMMAND,
 } from '@npeersab/lexical-angular';
+import { $createBannerNode, BannerNode } from './banner-node';
 
 /**
  * Offline demo image: an inline SVG data URI. Images allow `data:image/*`
@@ -36,9 +38,7 @@ const DEMO_IMAGE_SRC =
 })
 export class App {
   /** Set from the `<la-editor>` `(ready)` output. */
-  protected readonly controller = signal<LaEditorController | undefined>(
-    undefined,
-  );
+  protected readonly controller = signal<LaEditorController | undefined>(undefined);
 
   /**
    * Two-way bound form value (HTML) — demonstrates the ControlValueAccessor
@@ -49,11 +49,17 @@ export class App {
     '<p>Hello from the demo. Select some text and try the buttons.</p>',
   );
 
+  /**
+   * Editor configuration — read once at init (the node set is fixed at
+   * editor construction). `nodes` is the consumer mechanism for custom
+   * blocks: `BannerNode` (banner-node.ts) is defined by this demo, not
+   * shipped by the library.
+   */
+  protected readonly editorConfig: LaEditorConfig = { nodes: [BannerNode] };
+
   protected readonly activeMarks = computed(() => {
     const marks = this.controller()?.activeMarks();
-    return marks !== undefined && marks.size > 0
-      ? [...marks].join(', ')
-      : '(none)';
+    return marks !== undefined && marks.size > 0 ? [...marks].join(', ') : '(none)';
   });
 
   protected readonly toggleFormat = (format: TextFormatType): void => {
@@ -82,9 +88,7 @@ export class App {
   protected readonly insertCallout = (): void => {
     this.controller()?.update(() => {
       const callout = $createCalloutNode('info');
-      callout.append(
-        $createParagraphNode().append($createTextNode('Callout — edit me.')),
-      );
+      callout.append($createParagraphNode().append($createTextNode('Callout — edit me.')));
       $getRoot().append(callout);
     });
   };
@@ -92,12 +96,8 @@ export class App {
   protected readonly insertCollapsible = (): void => {
     this.controller()?.update(() => {
       const container = $createCollapsibleContainerNode(true);
-      container.append(
-        $createCollapsibleTitleNode().append($createTextNode('Show more')),
-      );
-      container.append(
-        $createParagraphNode().append($createTextNode('Hidden while closed.')),
-      );
+      container.append($createCollapsibleTitleNode().append($createTextNode('Show more')));
+      container.append($createParagraphNode().append($createTextNode('Hidden while closed.')));
       $getRoot().append(container);
     });
   };
@@ -116,6 +116,15 @@ export class App {
   protected readonly insertEmbed = (): void => {
     this.controller()?.update(() => {
       $getRoot().append($createEmbedNode('https://example.com/'));
+    });
+  };
+
+  /** A consumer-defined custom block — see banner-node.ts. */
+  protected readonly insertBanner = (): void => {
+    this.controller()?.update(() => {
+      const banner = $createBannerNode('tip');
+      banner.append($createParagraphNode().append($createTextNode('Custom block — edit me.')));
+      $getRoot().append(banner);
     });
   };
 }

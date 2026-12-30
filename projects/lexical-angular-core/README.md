@@ -133,6 +133,37 @@ theme with plain CSS (no classes ship):
 }
 ```
 
+### Custom blocks
+
+Need a block the library doesn't ship? `config.nodes` is the mechanism —
+pass your own `ElementNode`/`DecoratorNode` subclasses at editor
+construction (the node set is fixed there; there is no runtime node
+registration):
+
+```ts
+<la-editor [config]="{nodes: [MyBlockNode]}" />
+```
+
+Follow the same modern-node pattern the library's own blocks use —
+`$config()` + `nodeSchema`, no legacy `getType`/`clone`/`importJSON`:
+
+- **DOM import:** gate the `importDOM` fetcher on your own marker
+  attribute (`node.hasAttribute('data-my-block') ? {...} : null`) so your
+  node can never claim elements another importer owns. Ungated `div`
+  fetchers silently steal every `div`.
+- **DOM write:** `createDOM`/`updateDOM` write the marker attribute — the
+  headless styling contract again (no classes, theme with CSS).
+- **JSON:** a `nodeSchema` is the single source of truth for the
+  round-trip; declaration-merge the `exportJSON`/`updateFromJSON`
+  signatures to type it.
+
+Both round-trips then work through the library's boundaries: HTML via the
+`setHtml`/`writeValue` path (the DOMPurify step allows `data-*` attributes
+by default, so the attribute-gated pattern round-trips with no extra setup),
+JSON via `exportJSON`/`parseEditorState`. A complete, runnable example lives
+in the demo: `example/src/app/banner-node.ts` (registered through
+`[config]`, exercised by the demo spec).
+
 ### Commands and utilities
 
 Selection-based and headless-friendly — all re-exported from the package:

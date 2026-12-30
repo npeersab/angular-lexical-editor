@@ -1,8 +1,8 @@
 <main class="demo">
   <h1>Lexical Angular Editor</h1>
   <p class="subtitle">
-    Milestone 2 — structured content: tables, callouts, collapsibles, images,
-    embeds
+    Milestone 2 — structured content: tables, callouts, collapsibles, images, embeds, and a
+    consumer-defined custom block
   </p>
 
   <div class="toolbar">
@@ -15,35 +15,19 @@
     <button type="button" (click)="toggleFormat('underline')" title="Underline">
       <u>U</u>
     </button>
-    <button type="button" (click)="toggleFormat('code')" title="Inline code">
-      &lt;/&gt;
-    </button>
+    <button type="button" (click)="toggleFormat('code')" title="Inline code">&lt;/&gt;</button>
     <span class="toolbar__spacer"></span>
-    <button
-      type="button"
-      (click)="undo()"
-      [disabled]="!controller()?.canUndo()"
-      title="Undo"
-    >
+    <button type="button" (click)="undo()" [disabled]="!controller()?.canUndo()" title="Undo">
       ↩ Undo
     </button>
-    <button
-      type="button"
-      (click)="redo()"
-      [disabled]="!controller()?.canRedo()"
-      title="Redo"
-    >
+    <button type="button" (click)="redo()" [disabled]="!controller()?.canRedo()" title="Redo">
       ↪ Redo
     </button>
   </div>
 
   <div class="toolbar">
     <span class="toolbar__label">Blocks:</span>
-    <button
-      type="button"
-      (click)="insertTable()"
-      title="Insert a 2×3 table at the selection"
-    >
+    <button type="button" (click)="insertTable()" title="Insert a 2×3 table at the selection">
       Table
     </button>
     <button type="button" (click)="insertCallout()">Callout</button>
@@ -57,9 +41,17 @@
     </button>
     <button type="button" (click)="insertImage()">Image</button>
     <button type="button" (click)="insertEmbed()">Embed</button>
+    <button
+      type="button"
+      (click)="insertBanner()"
+      title="Insert a consumer-defined custom block (see banner-node.ts)"
+    >
+      Banner
+    </button>
   </div>
 
   <la-editor
+    [config]="editorConfig"
     (ready)="controller.set($event)"
     [ngModel]="content()"
     (ngModelChange)="content.set($event)"
@@ -67,7 +59,9 @@
 
   <section class="signals">
     <h2>Live state</h2>
-    <p><strong>activeMarks:</strong> <code>{{ activeMarks() }}</code></p>
+    <p>
+      <strong>activeMarks:</strong> <code>{{ activeMarks() }}</code>
+    </p>
     <p>
       <strong>ngModel (HTML):</strong>
       <code>{{ content() || '(empty)' }}</code>

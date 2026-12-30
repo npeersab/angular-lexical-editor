@@ -8,10 +8,14 @@ import {
   $isTableCellNode,
   $isTableNode,
   $isTableSelection,
+  $mergeCells,
+  $unmergeCell,
   INSERT_TABLE_COMMAND,
+  type TableCellNode,
   type TableNode,
 } from '@lexical/table';
 import {
+  $createTextNode,
   $getSelection,
   $getRoot,
   $isElementNode,
@@ -90,6 +94,43 @@ function cellKey(controller: LaEditorController, row: number, col: number): stri
     walk($getRoot());
     const rowNode = holder.table?.getChildren()[row];
     return $isElementNode(rowNode) ? (rowNode.getChildAtIndex(col)?.getKey() ?? null) : null;
+  });
+}
+
+/** Every cell of the first table: spans + text content. */
+function tableCells(
+  controller: LaEditorController,
+): { colSpan: number; rowSpan: number; text: string }[] {
+  return controller.read(() => {
+    const cells: { colSpan: number; rowSpan: number; text: string }[] = [];
+    const holder: { table: TableNode | null } = { table: null };
+    const walk = (node: LexicalNode): void => {
+      if ($isTableNode(node)) {
+        holder.table = node;
+        return;
+      }
+      if ($isElementNode(node)) {
+        node.getChildren().forEach(walk);
+      }
+    };
+    walk($getRoot());
+    if (holder.table !== null) {
+      const collect = (node: LexicalNode): void => {
+        if ($isTableCellNode(node)) {
+          cells.push({
+            colSpan: node.getColSpan(),
+            rowSpan: node.getRowSpan(),
+            text: node.getTextContent(),
+          });
+          return;
+        }
+        if ($isElementNode(node)) {
+          node.getChildren().forEach(collect);
+        }
+      };
+      holder.table.getChildren().forEach(collect);
+    }
+    return cells;
   });
 }
 
@@ -322,5 +363,97 @@ describe('structured content: tables', () => {
     controller.read(() => {
       expect($isTableSelection($getSelection())).toBe(true);
     });
+  });
+
+  it('merges and unmerges cells through the selection-based utilities', async () => {
+    await tick();
+    selectFirstParagraph(host);
+    await tick();
+    controller.exec(INSERT_TABLE_COMMAND, {
+      rows: '2',
+      columns: '2',
+      includeHeaders: false,
+    });
+    await tick();
+
+    // Seed distinct content into two cells so the merge's content migration
+    // is observable, then merge all four cells into one.
+    controller.update(() => {
+      const holder: { table: TableNode | null } = { table: null };
+      const walk = (node: LexicalNode): void => {
+        if ($isTableNode(node)) {
+          holder.table = node;
+          return;
+        }
+        if ($isElementNode(node)) {
+          node.getChildren().forEach(walk);
+        }
+      };
+      walk($getRoot());
+      const table = holder.table;
+      if (table === null) {
+        throw new Error('no table rendered');
+      }
+      const rows = table.getChildren();
+      const cellAt = (row: number, col: number): TableCellNode | null => {
+        const rowNode = rows[row];
+        const cell = $isElementNode(rowNode) ? rowNode.getChildAtIndex(col) : null;
+        return $isTableCellNode(cell) ? cell : null;
+      };
+      const seed = (cell: TableCellNode | null, text: string): void => {
+        if (cell === null) {
+          throw new Error('missing cell');
+        }
+        const paragraph = cell.getFirstChild();
+        if ($isElementNode(paragraph)) {
+          paragraph.append($createTextNode(text));
+        }
+      };
+      seed(cellAt(0, 0), 'A');
+      seed(cellAt(1, 1), 'D');
+
+      const cells: TableCellNode[] = [];
+      for (const row of rows) {
+        if ($isElementNode(row)) {
+          for (const child of row.getChildren()) {
+            if ($isTableCellNode(child)) {
+              cells.push(child);
+            }
+          }
+        }
+      }
+      expect(cells.length).toBe(4);
+      expect($mergeCells(cells)).not.toBeNull();
+    });
+    await tick();
+
+    // One cell remains, spanning the whole grid. The covered row is not
+    // re-padded (the rowSpan covers its grid positions), and both seeded
+    // texts migrated into it.
+    const merged = tableCells(controller);
+    expect(merged.length).toBe(1);
+    expect(merged[0]!.colSpan).toBe(2);
+    expect(merged[0]!.rowSpan).toBe(2);
+    expect(merged[0]!.text).toContain('A');
+    expect(merged[0]!.text).toContain('D');
+
+    // The HTML export carries the spans.
+    expect(controller.html()).toContain('colspan="2"');
+    expect(controller.html()).toContain('rowspan="2"');
+
+    // The selection is still inside the merged (top-left) cell, so the
+    // selection-based $unmergeCell splits it back into the 2×2 grid.
+    controller.update(() => {
+      $unmergeCell();
+    });
+    await tick();
+
+    const restored = tableCells(controller);
+    expect(restored.length).toBe(4);
+    expect(restored.every((cell) => cell.colSpan === 1 && cell.rowSpan === 1)).toBe(true);
+    const allText = restored.map((cell) => cell.text).join(' ');
+    expect(allText).toContain('A');
+    expect(allText).toContain('D');
+    expect(controller.html()).not.toContain('colspan="2"');
   });
 });

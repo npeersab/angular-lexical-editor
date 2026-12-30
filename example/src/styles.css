@@ -68,3 +68,13 @@ la-editor iframe {
   border-radius: 0.375rem;
   margin: 0.5rem 0;
 }
+
+/* Consumer-defined custom block (banner-node.ts) — same contract: the node
+ * ships no classes, the data attribute is the styling hook. */
+la-editor [data-demo-banner] {
+  border-left: 4px solid #4a90d9;
+  background: #f0f6ff;
+  border-radius: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
+}
