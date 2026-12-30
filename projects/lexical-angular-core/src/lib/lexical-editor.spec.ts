@@ -1,18 +1,13 @@
-import {Component, signal} from '@angular/core';
-import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {
-  FormControl,
-  FormsModule,
-  ReactiveFormsModule,
-} from '@angular/forms';
-import {form, FormField} from '@angular/forms/signals';
-import {By} from '@angular/platform-browser';
-import {CONTROLLED_TEXT_INSERTION_COMMAND} from 'lexical';
-import {LaEditorController} from './editor.controller';
-import {LexicalEditorComponent} from './lexical-editor';
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { form, FormField } from '@angular/forms/signals';
+import { By } from '@angular/platform-browser';
+import { CONTROLLED_TEXT_INSERTION_COMMAND } from 'lexical';
+import { LaEditorController } from './editor.controller';
+import { LexicalEditorComponent } from './lexical-editor';
 
-const tick = (): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, 0));
+const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 @Component({
   standalone: true,
@@ -38,7 +33,7 @@ class ReactiveHostComponent {
   template: '<la-editor [formControl]="control" />',
 })
 class DisabledReactiveHostComponent {
-  control = new FormControl({value: '<p>initial</p>', disabled: true});
+  control = new FormControl({ value: '<p>initial</p>', disabled: true });
 }
 
 @Component({
@@ -47,7 +42,7 @@ class DisabledReactiveHostComponent {
   template: '<la-editor [formField]="formCtl.body" />',
 })
 class SignalFormsHostComponent {
-  model = signal({body: '<p>initial</p>'});
+  model = signal({ body: '<p>initial</p>' });
   formCtl = form(this.model);
 }
 
@@ -94,9 +89,7 @@ describe('LexicalEditorComponent', () => {
     // Not just "an instance exists" — the editor must actually be attached
     // to the DOM host.
     expect(fixture.componentInstance.controller).toBeTruthy();
-    expect(
-      fixture.componentInstance.controller!.editor.getRootElement(),
-    ).toBeTruthy();
+    expect(fixture.componentInstance.controller!.editor.getRootElement()).toBeTruthy();
   });
 
   it('emits the controller on ready', () => {
@@ -154,9 +147,7 @@ describe('LexicalEditorComponent', () => {
     // ngOnInit mounts and applies the buffered flag.
     fixture.detectChanges();
 
-    expect(
-      fixture.componentInstance.controller!.editor.isEditable(),
-    ).toBe(false);
+    expect(fixture.componentInstance.controller!.editor.isEditable()).toBe(false);
   });
 
   it('user edits propagate through onChange', async () => {
@@ -166,15 +157,10 @@ describe('LexicalEditorComponent', () => {
     component.registerOnChange(onChange);
     await tick();
 
-    const contentEl = fixture.nativeElement.querySelector(
-      '.la-editor__content',
-    ) as HTMLElement;
+    const contentEl = fixture.nativeElement.querySelector('.la-editor__content') as HTMLElement;
     selectFirstParagraph(contentEl);
 
-    component.controller!.editor.dispatchCommand(
-      CONTROLLED_TEXT_INSERTION_COMMAND,
-      'x',
-    );
+    component.controller!.editor.dispatchCommand(CONTROLLED_TEXT_INSERTION_COMMAND, 'x');
     await tick();
 
     expect(onChange).toHaveBeenCalled();
@@ -186,9 +172,7 @@ describe('LexicalEditorComponent', () => {
     const onTouched = jasmine.createSpy('onTouched');
     fixture.componentInstance.registerOnTouched(onTouched);
 
-    const contentEl = fixture.nativeElement.querySelector(
-      '.la-editor__content',
-    ) as HTMLElement;
+    const contentEl = fixture.nativeElement.querySelector('.la-editor__content') as HTMLElement;
     contentEl.dispatchEvent(new FocusEvent('blur'));
 
     expect(onTouched).toHaveBeenCalled();
@@ -216,11 +200,8 @@ describe('LexicalEditorComponent', () => {
     hostFixture.detectChanges();
     await tick();
 
-    const editorDebug = hostFixture.debugElement.query(
-      By.directive(LexicalEditorComponent),
-    );
-    const editorComponent =
-      editorDebug.componentInstance as LexicalEditorComponent;
+    const editorDebug = hostFixture.debugElement.query(By.directive(LexicalEditorComponent));
+    const editorComponent = editorDebug.componentInstance as LexicalEditorComponent;
     expect(editorComponent.controller!.text()).toBe('initial');
     // Forms setup calls setDisabledState(false) for an enabled control; the
     // editor must remain editable (see the setDisabledState regression spec).
@@ -229,9 +210,7 @@ describe('LexicalEditorComponent', () => {
     // Simulate a real keystroke through the DOM event layer — NOT
     // dispatchCommand, which bypasses the isEditable gate on Lexical's event
     // handlers and would miss the whole class of bug above.
-    const contentEl = editorDebug.nativeElement.querySelector(
-      '.la-editor__content',
-    ) as HTMLElement;
+    const contentEl = editorDebug.nativeElement.querySelector('.la-editor__content') as HTMLElement;
     selectFirstParagraph(contentEl);
     contentEl.dispatchEvent(
       new InputEvent('beforeinput', {
@@ -253,11 +232,8 @@ describe('LexicalEditorComponent', () => {
     hostFixture.detectChanges();
     await tick();
 
-    const editorDebug = hostFixture.debugElement.query(
-      By.directive(LexicalEditorComponent),
-    );
-    const editorComponent =
-      editorDebug.componentInstance as LexicalEditorComponent;
+    const editorDebug = hostFixture.debugElement.query(By.directive(LexicalEditorComponent));
+    const editorComponent = editorDebug.componentInstance as LexicalEditorComponent;
     // The control's initial value is imported into the editor.
     expect(editorComponent.controller!.text()).toBe('initial');
     // An enabled control keeps the editor editable.
@@ -265,9 +241,7 @@ describe('LexicalEditorComponent', () => {
 
     // A user edit flows back into control.value through the real DOM input
     // path (not dispatchCommand — see the ngModel spec for why).
-    const contentEl = editorDebug.nativeElement.querySelector(
-      '.la-editor__content',
-    ) as HTMLElement;
+    const contentEl = editorDebug.nativeElement.querySelector('.la-editor__content') as HTMLElement;
     selectFirstParagraph(contentEl);
     contentEl.dispatchEvent(
       new InputEvent('beforeinput', {
@@ -305,11 +279,8 @@ describe('LexicalEditorComponent', () => {
     hostFixture.detectChanges();
     await tick();
 
-    const editorDebug = hostFixture.debugElement.query(
-      By.directive(LexicalEditorComponent),
-    );
-    const editorComponent =
-      editorDebug.componentInstance as LexicalEditorComponent;
+    const editorDebug = hostFixture.debugElement.query(By.directive(LexicalEditorComponent));
+    const editorComponent = editorDebug.componentInstance as LexicalEditorComponent;
     expect(editorComponent.controller!.editor.isEditable()).toBe(false);
     // A disabled control's value is still part of the form's value — the
     // editor imports it like any other.
@@ -317,9 +288,7 @@ describe('LexicalEditorComponent', () => {
 
     // A real DOM input event must not reach the disabled model: Lexical's
     // event handlers are gated on isEditable().
-    const contentEl = editorDebug.nativeElement.querySelector(
-      '.la-editor__content',
-    ) as HTMLElement;
+    const contentEl = editorDebug.nativeElement.querySelector('.la-editor__content') as HTMLElement;
     selectFirstParagraph(contentEl);
     contentEl.dispatchEvent(
       new InputEvent('beforeinput', {
@@ -332,9 +301,7 @@ describe('LexicalEditorComponent', () => {
     );
     await tick();
 
-    expect(hostFixture.componentInstance.control.value).toBe(
-      '<p>initial</p>',
-    );
+    expect(hostFixture.componentInstance.control.value).toBe('<p>initial</p>');
     hostFixture.destroy();
   });
 
@@ -350,19 +317,14 @@ describe('LexicalEditorComponent', () => {
     hostFixture.detectChanges();
     await tick();
 
-    const editorDebug = hostFixture.debugElement.query(
-      By.directive(LexicalEditorComponent),
-    );
-    const editorComponent =
-      editorDebug.componentInstance as LexicalEditorComponent;
+    const editorDebug = hostFixture.debugElement.query(By.directive(LexicalEditorComponent));
+    const editorComponent = editorDebug.componentInstance as LexicalEditorComponent;
     // The field's initial value is imported into the editor.
     expect(editorComponent.controller!.text()).toBe('initial');
 
     // A user edit flows back into the Signal Forms model through the real DOM
     // input path.
-    const contentEl = editorDebug.nativeElement.querySelector(
-      '.la-editor__content',
-    ) as HTMLElement;
+    const contentEl = editorDebug.nativeElement.querySelector('.la-editor__content') as HTMLElement;
     selectFirstParagraph(contentEl);
     contentEl.dispatchEvent(
       new InputEvent('beforeinput', {

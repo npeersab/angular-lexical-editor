@@ -12,8 +12,8 @@ import {
   Output,
   ViewChild,
 } from '@angular/core';
-import {NG_VALUE_ACCESSOR, type ControlValueAccessor} from '@angular/forms';
-import {LaEditorController, type LaEditorConfig} from './editor.controller';
+import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms';
+import { LaEditorController, type LaEditorConfig } from './editor.controller';
 
 /**
  * Headless `<la-editor>` component: a thin lifecycle wrapper around
@@ -45,12 +45,7 @@ import {LaEditorController, type LaEditorConfig} from './editor.controller';
     },
   ],
   template: `
-    <div
-      #root
-      class="la-editor__content"
-      contenteditable="true"
-      (blur)="handleBlur()"
-    ></div>
+    <div #root class="la-editor__content" contenteditable="true" (blur)="handleBlur()"></div>
   `,
   styles: `
     :host {
@@ -71,10 +66,8 @@ import {LaEditorController, type LaEditorConfig} from './editor.controller';
     }
   `,
 })
-export class LexicalEditorComponent
-  implements OnInit, OnDestroy, ControlValueAccessor
-{
-  @ViewChild('root', {static: true})
+export class LexicalEditorComponent implements OnInit, OnDestroy, ControlValueAccessor {
+  @ViewChild('root', { static: true })
   private readonly rootRef!: ElementRef<HTMLDivElement>;
 
   /** Editor configuration — fixed at init (see class docs). */
@@ -94,7 +87,7 @@ export class LexicalEditorComponent
    * trigger change-detection passes; when absent (zoneless) the signals alone
    * drive change detection.
    */
-  private readonly zone = inject(NgZone, {optional: true});
+  private readonly zone = inject(NgZone, { optional: true });
 
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
@@ -118,7 +111,7 @@ export class LexicalEditorComponent
 
   ngOnInit(): void {
     const controller = new LaEditorController(this.config);
-    controller.onUpdate = ({html}) => this.onChange(html);
+    controller.onUpdate = ({ html }) => this.onChange(html);
 
     const doMount = (): void => {
       controller.mount(this.rootRef.nativeElement);
