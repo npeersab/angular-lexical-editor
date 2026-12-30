@@ -69,7 +69,7 @@ describe('LexicalEditorComponent', () => {
 
   afterEach(() => {
     for (const fixture of created) {
-      fixture.componentInstance.ngOnDestroy();
+      fixture.destroy();
     }
   });
 
@@ -82,8 +82,12 @@ describe('LexicalEditorComponent', () => {
 
   it('creates and mounts the controller', () => {
     const fixture = create();
-    expect(fixture.componentInstance).toBeTruthy();
+    // Not just "an instance exists" — the editor must actually be attached
+    // to the DOM host.
     expect(fixture.componentInstance.controller).toBeTruthy();
+    expect(
+      fixture.componentInstance.controller!.editor.getRootElement(),
+    ).toBeTruthy();
   });
 
   it('emits the controller on ready', () => {
@@ -111,6 +115,21 @@ describe('LexicalEditorComponent', () => {
     // The import runs as an internal (tagged) update — the forms layer must
     // never see it as a user change.
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('buffers a writeValue that lands before mount', async () => {
+    // Forms directives can write the initial value during their own
+    // ngOnChanges — before this component's ngOnInit has mounted the editor.
+    // The buffer must carry it across, or the initial value is lost.
+    const fixture = TestBed.createComponent(LexicalEditorComponent);
+    created.push(fixture);
+    fixture.componentInstance.writeValue('<p>early</p>');
+
+    // ngOnInit mounts and applies the buffered value.
+    fixture.detectChanges();
+    await tick();
+
+    expect(fixture.componentInstance.controller!.text()).toBe('early');
   });
 
   it('user edits propagate through onChange', async () => {

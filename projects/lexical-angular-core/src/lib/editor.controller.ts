@@ -202,15 +202,16 @@ export class LaEditorController {
       ({editorState, dirtyLeaves, dirtyElements, tags}) => {
         editorState.read(
           () => {
-            const html = $generateHtmlFromNodes(this.editor, null);
-            const text = $getRoot().getTextContent();
-            this.html.set(html);
-            this.text.set(text);
-            this.updateActiveMarks($getSelection());
-
             const contentChanged =
               dirtyLeaves.size > 0 || dirtyElements.size > 0;
+            // Selection-only commits (caret moves, focus) are frequent:
+            // re-resolving activeMarks is cheap and must run for them, but
+            // full-document serialization is O(document) and must not.
             if (contentChanged) {
+              const html = $generateHtmlFromNodes(this.editor, null);
+              const text = $getRoot().getTextContent();
+              this.html.set(html);
+              this.text.set(text);
               this.json.set(editorState.toJSON());
               // Only genuine content edits reach the forms layer: internal
               // updates (seeding, setHtml) are tagged, and selection-only
@@ -219,6 +220,7 @@ export class LaEditorController {
                 this.onUpdate({html, text});
               }
             }
+            this.updateActiveMarks($getSelection());
           },
           {editor: this.editor},
         );
@@ -256,10 +258,12 @@ export class LaEditorController {
 
     // A root with no children is not Lexical's canonical empty document (M0
     // finding #1): seed the single empty paragraph. Discrete so it flushes
-    // synchronously inside mount() — signals are live before mount() returns,
-    // and the commit can never coalesce with a later consumer update (tags on
-    // a coalesced commit are cumulative, which would misclassify it as
-    // internal). Tagged so it never echoes into the forms layer.
+    // synchronously inside mount() — signals are live before mount() returns.
+    // Flush first so the seed can never share a commit with a pre-mount
+    // consumer update (a coalesced commit's tags are cumulative, which would
+    // misclassify the consumer's edit as internal), and tag it so the seed
+    // itself never echoes into the forms layer.
+    this.flushPendingUpdates();
     this.editor.update(
       () => {
         const root = $getRoot();
@@ -269,6 +273,11 @@ export class LaEditorController {
       },
       {discrete: true, tag: INTERNAL_TAG},
     );
+    // Re-base undo/redo on the seeded document explicitly. The history plugin
+    // happens to leave the stacks empty here (its `current` entry is still
+    // null, so the seed yields no undo entry), but relying on that is fragile
+    // — make the baseline explicit.
+    this.resetHistory();
 
     // Guarantee the signals reflect the current state even if no commit fired
     // above (e.g. content imported before mount, whose reconcile the listener
@@ -295,6 +304,10 @@ export class LaEditorController {
     this.disposers.length = 0;
     this.editor.setRootElement(null);
     this.onUpdate = undefined;
+    // Derived state must not outlive the editor: a consumer still holding the
+    // controller must not see stale undo availability.
+    this.canUndo.set(false);
+    this.canRedo.set(false);
   }
 
   /**
@@ -304,11 +317,14 @@ export class LaEditorController {
    * scripts, event-handler attributes and dangerous URI schemes such as
    * `javascript:`), then imported through `$generateNodesFromDOM`, which only
    * materializes registered node types. The import runs as a single discrete
-   * (synchronously flushed, internally tagged) update, so it never echoes
-   * back through {@link LaEditorController.onUpdate} and never coalesces with
-   * a subsequent consumer update.
+   * (synchronously flushed, internally tagged) update after
+   * {@link flushPendingUpdates}, so it can never share a commit with a
+   * pending consumer update and never echoes back through
+   * {@link LaEditorController.onUpdate}. A load is not an edit: undo/redo is
+   * re-based on the imported document afterwards.
    */
   setHtml(html: string): void {
+    this.flushPendingUpdates();
     const clean = DOMPurify.sanitize(html);
     const dom = new DOMParser().parseFromString(clean, 'text/html');
     this.editor.update(
@@ -326,6 +342,45 @@ export class LaEditorController {
       },
       {discrete: true, tag: INTERNAL_TAG},
     );
+    // A load is not an edit. Reset undo/redo so the imported document becomes
+    // the new baseline: the first user edit is undoable back TO it, and Undo
+    // immediately after loading is a no-op instead of wiping the document (and
+    // writing the empty state back through onChange). `registerHistory` does
+    // not recognise INTERNAL_TAG, so without this the import itself lands on
+    // the undo stack baselined on the mount seed.
+    this.resetHistory();
+  }
+
+  /**
+   * Re-base undo/redo on the current editor state and clear both stacks.
+   * Mirrors the history plugin's internal `clearHistory`, but re-bases
+   * `current` to the *post-load* state (not `null`) so the next genuine edit
+   * is undoable back to the loaded document rather than past it.
+   */
+  private resetHistory(): void {
+    this.historyState.undoStack.length = 0;
+    this.historyState.redoStack.length = 0;
+    this.historyState.current = {
+      editor: this.editor,
+      editorState: this.editor.getEditorState(),
+    };
+    this.canUndo.set(false);
+    this.canRedo.set(false);
+  }
+
+  /**
+   * Commit any pending (not-yet-flushed) editor state on its own.
+   *
+   * Lexical's `$beginUpdate` reuses an existing pending editor state even for
+   * discrete updates, and a commit's `tags` are cumulative across everything
+   * coalesced into it. Without this, a discrete internal import would
+   * coalesce with a pending consumer `update()` and the import's
+   * INTERNAL_TAG would silently swallow the consumer's genuine edit from
+   * `onUpdate`. When nothing is pending the no-op is completely free: no
+   * commit fires and the cloned pending state is discarded with tags cleared.
+   */
+  private flushPendingUpdates(): void {
+    this.editor.update(() => {}, {discrete: true});
   }
 
   /**

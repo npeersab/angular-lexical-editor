@@ -20,8 +20,9 @@ import {LaEditorController, type LaEditorConfig} from './editor.controller';
  * {@link LaEditorController}.
  *
  * - Mounts the controller's Lexical editor on an internal `contenteditable`
- *   host outside `NgZone` (works zone-based and zoneless — the `NgZone`
- *   injection is optional).
+ *   host outside `NgZone` (the `NgZone` injection is optional, so the
+ *   component also works in zoneless apps — the configuration verified by
+ *   this repo's tests).
  * - Implements `ControlValueAccessor`: HTML in via `writeValue` (sanitized),
  *   HTML out via `onChange` on genuine content edits only — programmatic
  *   imports and seeding never echo back into the forms layer.
@@ -87,10 +88,11 @@ export class LexicalEditorComponent
   controller: LaEditorController | undefined;
 
   /**
-   * Injected optionally so the component works in both zone-based and zoneless
-   * apps. When an `NgZone` is present the editor is mounted outside it, so
-   * per-keystroke Lexical events don't trigger change-detection passes; when
-   * absent (zoneless) the signals alone drive change detection.
+   * Injected optionally so the component also works in zoneless apps (the
+   * configuration verified by this repo's tests). When an `NgZone` is present
+   * the editor is mounted outside it, so per-keystroke Lexical events don't
+   * trigger change-detection passes; when absent (zoneless) the signals alone
+   * drive change detection.
    */
   private readonly zone = inject(NgZone, {optional: true});
 

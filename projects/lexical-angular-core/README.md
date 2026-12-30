@@ -2,13 +2,13 @@
 
 A headless, structured-content WYSIWYG editor core for Angular, built on [Lexical](https://lexical.dev/).
 
-> **Status:** Milestone 1 (headless core MVP). It intentionally ships **no UI chrome** — the toolbar/menus will live in a separate, optional package (`@npeersab/lexical-angular-ui`).
+> **Status:** Milestone 1 (headless core MVP). No toolbar/menus ship — those will live in a separate, optional package (`@npeersab/lexical-angular-ui`). The editable region carries minimal default styling (border, padding, focus ring), customizable via the `--la-border`, `--la-border-focus` and `--la-focus-ring` CSS variables.
 
 ## What this does
 
 It mounts a Lexical editor inside an Angular component and provides a clean **signal bridge** between Lexical's editor state and Angular:
 
-- Lexical's input runs **outside `NgZone`** (`runOutsideAngular`), so keystrokes don't trigger full-application change detection. It also works in zoneless apps (the `NgZone` injection is optional).
+- Lexical's input runs **outside `NgZone`** (`runOutsideAngular`), so keystrokes don't trigger full-application change detection. The `NgZone` injection is optional, so the component also works in zoneless apps — the configuration verified by this repo's tests.
 - An update listener reads the editor state and writes it into reactive **signals** (`html`, `text`, `json`, `activeMarks`, `canUndo`, `canRedo`).
 - Combined with `OnPush` + zoneless change detection, only the bindings that actually changed re-render.
 - A `LaEditorController` owns the editor and exposes the same signals plus `exec`/`update`/`read` — usable headlessly, without the component.
@@ -34,7 +34,7 @@ npm install @npeersab/lexical-angular lexical @lexical/rich-text @lexical/list @
 | `@lexical/code` | `^0.54.0` |
 | `@lexical/history` | `^0.54.0` |
 
-`dompurify` is a direct dependency (the sanitization boundary for imported HTML).
+`dompurify` is a direct dependency. It sanitizes everything imported through `writeValue`/`setHtml`. Paste/drop is **not** DOMPurify-sanitized; it relies on Lexical's registered-node import instead (`$generateNodesFromDOM` materializes only registered node types, and link URLs are scheme-checked on export). If you register node types that import arbitrary HTML via `config.nodes`, revisit this boundary.
 
 ## Usage
 

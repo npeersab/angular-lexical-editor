@@ -10,6 +10,7 @@ import {
   type LexicalNode,
 } from 'lexical';
 import {$isLinkNode} from '@lexical/link';
+import {$createQuoteContainerNode, QuoteContainerNode} from '@lexical/rich-text';
 import {LaEditorController, type LaEditorUpdate} from './editor.controller';
 
 const tick = (): Promise<void> =>
@@ -110,7 +111,6 @@ describe('LaEditorController', () => {
 
     expect(controller.text()).toContain('Hello Lexical');
     expect(controller.html()).toContain('Hello Lexical');
-    expect(controller.json()).toBeTruthy();
     expect(JSON.stringify(controller.json())).toContain('Hello Lexical');
   });
 
@@ -139,19 +139,31 @@ describe('LaEditorController', () => {
   it('tracks undo/redo availability and restores state', async () => {
     await tick();
 
+    // A load is not an edit: importing must not leave a phantom undo entry
+    // baselined on the empty seed — undo would otherwise wipe the document
+    // and write the empty state back through onChange (review finding).
     controller.setHtml('<p>first</p>');
     await tick();
     expect(controller.text()).toBe('first');
+    expect(controller.canUndo()).toBe(false);
+    expect(controller.canRedo()).toBe(false);
+
+    // A genuine edit after the load is undoable — back TO the loaded
+    // document, which is the re-based undo baseline.
+    selectFirstParagraph(host);
+    controller.exec(CONTROLLED_TEXT_INSERTION_COMMAND, '!');
+    await tick();
+    expect(controller.text()).toContain('!');
     expect(controller.canUndo()).toBe(true);
 
     controller.exec(UNDO_COMMAND, undefined);
     await tick();
-    expect(controller.text()).toBe('');
+    expect(controller.text()).toBe('first');
     expect(controller.canRedo()).toBe(true);
 
     controller.exec(REDO_COMMAND, undefined);
     await tick();
-    expect(controller.text()).toBe('first');
+    expect(controller.text()).toContain('!');
   });
 
   it('imports heading, quote, list and code blocks from HTML', async () => {
@@ -282,5 +294,125 @@ describe('LaEditorController', () => {
     await tick();
 
     expect(controller.text()).toBe('before');
+  });
+
+  it('does not let an internal import swallow a pending consumer update', async () => {
+    // Lexical's `$beginUpdate` reuses a pending editor state even for
+    // discrete updates, and a commit's tags are cumulative. Without the
+    // pre-import flush, an internal import issued in the same tick as a
+    // consumer update would coalesce with it, and the import's INTERNAL_TAG
+    // would silence the consumer's genuine edit (review finding).
+    const localHost = document.createElement('div');
+    document.body.appendChild(localHost);
+    const local = new LaEditorController({historyDelay: 0});
+    const updates: LaEditorUpdate[] = [];
+    local.onUpdate = (update) => updates.push(update);
+
+    local.mount(localHost);
+    local.update(() => {
+      $getRoot().append($createParagraphNode().append($createTextNode('pending')));
+    });
+    // Same tick, before anything has committed: an internal import that
+    // overwrites the pending edit.
+    local.setHtml('<p>imported</p>');
+    await tick();
+
+    // The import wins the document …
+    expect(local.text()).toBe('imported');
+    // … but the consumer's genuine update committed on its own first and
+    // still reached onUpdate — exactly once; the import itself stayed silent.
+    expect(updates.length).toBe(1);
+    expect(updates[0]!.text).toContain('pending');
+
+    local.destroy();
+    localHost.remove();
+  });
+
+  it('runs config.plugins and their disposers', () => {
+    const localHost = document.createElement('div');
+    document.body.appendChild(localHost);
+    let disposed = false;
+    const local = new LaEditorController({
+      historyDelay: 0,
+      plugins: [
+        () => {
+          return () => {
+            disposed = true;
+          };
+        },
+      ],
+    });
+
+    local.mount(localHost);
+    expect(disposed).toBe(false);
+    local.destroy();
+    expect(disposed).toBe(true);
+    localHost.remove();
+  });
+
+  it('mount() is idempotent — a second mount does not double-register listeners', async () => {
+    const localHost = document.createElement('div');
+    document.body.appendChild(localHost);
+    const local = new LaEditorController({historyDelay: 0});
+    const updates: LaEditorUpdate[] = [];
+    local.onUpdate = (update) => updates.push(update);
+
+    local.mount(localHost);
+    local.mount(localHost);
+    await tick();
+
+    local.update(() => {
+      $getRoot().append($createParagraphNode().append($createTextNode('x')));
+    });
+    await tick();
+
+    // One genuine commit → exactly one onUpdate. A duplicated listener would
+    // double-fire it.
+    expect(updates.length).toBe(1);
+    local.destroy();
+    localHost.remove();
+  });
+
+  it('destroy() is idempotent, resets undo state, keeps post-destroy calls safe', () => {
+    const localHost = document.createElement('div');
+    document.body.appendChild(localHost);
+    const local = new LaEditorController({historyDelay: 0});
+    local.mount(localHost);
+    local.setHtml('<p>content</p>');
+
+    expect(() => local.destroy()).not.toThrow();
+    expect(() => local.destroy()).not.toThrow();
+    // Derived state must not outlive the editor.
+    expect(local.canUndo()).toBe(false);
+    expect(local.canRedo()).toBe(false);
+
+    // The rootless editor stays usable; nothing throws and no signals move.
+    expect(() => local.setHtml('<p>after</p>')).not.toThrow();
+    expect(() => local.exec(CONTROLLED_TEXT_INSERTION_COMMAND, 'x')).not.toThrow();
+    expect(local.text()).toBe('content');
+    localHost.remove();
+  });
+
+  it('registers consumer-provided custom nodes (config.nodes)', async () => {
+    const localHost = document.createElement('div');
+    document.body.appendChild(localHost);
+    // QuoteContainerNode is not part of the default rich-text set. Appending
+    // a node whose class never reached `createEditor` throws an invariant
+    // (routed to onError) and the node never materializes — so a successful
+    // append that round-trips through JSON proves `config.nodes` is wired.
+    const local = new LaEditorController({
+      historyDelay: 0,
+      nodes: [QuoteContainerNode],
+    });
+    local.mount(localHost);
+
+    local.update(() => {
+      $getRoot().append($createQuoteContainerNode());
+    });
+    await tick();
+
+    expect(JSON.stringify(local.json())).toContain('quote-container');
+    local.destroy();
+    localHost.remove();
   });
 });
