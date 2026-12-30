@@ -4,3 +4,24 @@
 
 export * from './lib/editor.controller';
 export * from './lib/lexical-editor';
+
+// Structured content (M2): tables. The library registers the table node set
+// and command layer by default; these re-exports keep consumers on a single
+// import surface (`@lexical/table` remains a peer dependency either way).
+// The selection-based row/column utilities are the headless-friendly API —
+// they operate on the current selection and need no DOM references.
+export {
+  $createTableNodeWithDimensions,
+  $deleteTableColumnAtSelection,
+  $deleteTableRowAtSelection,
+  $insertTableColumnAtSelection,
+  $insertTableRowAtSelection,
+  $mergeCells,
+  $unmergeCell,
+  INSERT_TABLE_COMMAND,
+  TableCellHeaderStates,
+  TableCellNode,
+  TableNode,
+  TableRowNode,
+  type InsertTableCommandPayload,
+} from '@lexical/table';

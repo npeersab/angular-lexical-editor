@@ -4,17 +4,17 @@ import {
   $getRoot,
   $isElementNode,
   CONTROLLED_TEXT_INSERTION_COMMAND,
+  createCommand,
   IS_BOLD,
   REDO_COMMAND,
   UNDO_COMMAND,
   type LexicalNode,
 } from 'lexical';
-import {$isLinkNode} from '@lexical/link';
-import {$createQuoteContainerNode, QuoteContainerNode} from '@lexical/rich-text';
-import {LaEditorController, type LaEditorUpdate} from './editor.controller';
+import { $isLinkNode } from '@lexical/link';
+import { $createQuoteContainerNode, QuoteContainerNode } from '@lexical/rich-text';
+import { LaEditorController, type LaEditorUpdate } from './editor.controller';
 
-const tick = (): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, 0));
+const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Walk the model and collect every element node's type name. */
 function collectElementTypes(controller: LaEditorController): string[] {
@@ -33,7 +33,7 @@ function collectElementTypes(controller: LaEditorController): string[] {
 
 /** Find the first LinkNode's URL, if any. */
 function findLinkUrl(controller: LaEditorController): string | null {
-  const holder: {url: string | null} = {url: null};
+  const holder: { url: string | null } = { url: null };
   controller.read(() => {
     const walk = (node: LexicalNode): void => {
       if ($isLinkNode(node)) {
@@ -71,7 +71,7 @@ describe('LaEditorController', () => {
     host = document.createElement('div');
     document.body.appendChild(host);
     // historyDelay: 0 makes every change its own undo entry — deterministic specs.
-    controller = new LaEditorController({historyDelay: 0});
+    controller = new LaEditorController({ historyDelay: 0 });
     controller.mount(host);
   });
 
@@ -86,7 +86,7 @@ describe('LaEditorController', () => {
     // keystroke (M0 finding #1).
     await tick();
 
-    const {root} = controller.editor.getEditorState().toJSON();
+    const { root } = controller.editor.getEditorState().toJSON();
     expect(root.children.length).toBe(1);
     expect(root.children[0]!.type).toBe('paragraph');
     expect(controller.text()).toBe('');
@@ -226,7 +226,7 @@ describe('LaEditorController', () => {
     // with an empty edit.
     const localHost = document.createElement('div');
     document.body.appendChild(localHost);
-    const local = new LaEditorController({historyDelay: 0});
+    const local = new LaEditorController({ historyDelay: 0 });
     const updates: LaEditorUpdate[] = [];
     local.onUpdate = (update) => updates.push(update);
 
@@ -261,7 +261,7 @@ describe('LaEditorController', () => {
     // same tick must not be misclassified as internal.
     const localHost = document.createElement('div');
     document.body.appendChild(localHost);
-    const local = new LaEditorController({historyDelay: 0});
+    const local = new LaEditorController({ historyDelay: 0 });
     const updates: LaEditorUpdate[] = [];
     local.onUpdate = (update) => updates.push(update);
 
@@ -304,7 +304,7 @@ describe('LaEditorController', () => {
     // would silence the consumer's genuine edit (review finding).
     const localHost = document.createElement('div');
     document.body.appendChild(localHost);
-    const local = new LaEditorController({historyDelay: 0});
+    const local = new LaEditorController({ historyDelay: 0 });
     const updates: LaEditorUpdate[] = [];
     local.onUpdate = (update) => updates.push(update);
 
@@ -353,7 +353,7 @@ describe('LaEditorController', () => {
   it('mount() is idempotent — a second mount does not double-register listeners', async () => {
     const localHost = document.createElement('div');
     document.body.appendChild(localHost);
-    const local = new LaEditorController({historyDelay: 0});
+    const local = new LaEditorController({ historyDelay: 0 });
     const updates: LaEditorUpdate[] = [];
     local.onUpdate = (update) => updates.push(update);
 
@@ -376,7 +376,7 @@ describe('LaEditorController', () => {
   it('destroy() is idempotent, resets undo state, keeps post-destroy calls safe', () => {
     const localHost = document.createElement('div');
     document.body.appendChild(localHost);
-    const local = new LaEditorController({historyDelay: 0});
+    const local = new LaEditorController({ historyDelay: 0 });
     local.mount(localHost);
     local.setHtml('<p>content</p>');
 
@@ -414,5 +414,44 @@ describe('LaEditorController', () => {
     expect(JSON.stringify(local.json())).toContain('quote-container');
     local.destroy();
     localHost.remove();
+  });
+
+  it('registers and unregisters custom commands through the registry', async () => {
+    // The command registry: unlike nodes (fixed at editor construction),
+    // command handlers can be registered at any time and are torn down with
+    // the controller.
+    const TEST_COMMAND = createCommand<{ value: string }>('LA_TEST_COMMAND');
+    const seen: string[] = [];
+    const off = controller.registerCommand(TEST_COMMAND, (payload) => {
+      seen.push(payload.value);
+      return true;
+    });
+
+    expect(controller.exec(TEST_COMMAND, { value: 'a' })).toBe(true);
+    expect(seen).toEqual(['a']);
+
+    off();
+    expect(controller.exec(TEST_COMMAND, { value: 'b' })).toBe(false);
+    expect(seen).toEqual(['a']);
+
+    // Early unregistration is idempotent.
+    expect(() => off()).not.toThrow();
+  });
+
+  it('tears down registry commands on destroy and ignores post-destroy registrations', async () => {
+    const TEST_COMMAND = createCommand<void>('LA_TEST_COMMAND_2');
+    let calls = 0;
+    controller.registerCommand(TEST_COMMAND, () => {
+      calls++;
+      return true;
+    });
+
+    controller.destroy();
+    expect(calls).toBe(0);
+    expect(controller.exec(TEST_COMMAND)).toBe(false);
+
+    // Post-destroy registration is a safe no-op, not a leak.
+    const off = controller.registerCommand(TEST_COMMAND, () => true);
+    expect(() => off()).not.toThrow();
   });
 });

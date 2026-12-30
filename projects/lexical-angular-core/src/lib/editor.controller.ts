@@ -1,4 +1,4 @@
-import {signal} from '@angular/core';
+import { signal } from '@angular/core';
 import {
   $createParagraphNode,
   $getSelection,
@@ -6,6 +6,7 @@ import {
   $isElementNode,
   $isRangeSelection,
   $isTextNode,
+  COMMAND_PRIORITY_EDITOR,
   createEditor,
   IS_BOLD,
   IS_CODE,
@@ -19,14 +20,25 @@ import {
   TextNode,
   type AnyLexicalCommand,
   type BaseSelection,
+  type CommandListener,
+  type CommandListenerPriority,
+  type CommandListenerPriorityBefore,
   type CommandPayloadArgs,
   type CommandPayloadType,
+  type LexicalCommand,
   type LexicalEditor,
   type LexicalNode,
   type LexicalNodeConfig,
   type SerializedEditorState,
 } from 'lexical';
-import {$generateHtmlFromNodes, $generateNodesFromDOM} from '@lexical/html';
+import { $generateHtmlFromNodes, $generateNodesFromDOM } from '@lexical/html';
+import {
+  $isTableNode,
+  TableCellNode,
+  TableNode,
+  TableRowNode,
+  registerTablePlugin,
+} from '@lexical/table';
 import {
   $isHeadingNode,
   $isQuoteNode,
@@ -34,14 +46,10 @@ import {
   QuoteNode,
   registerRichText,
 } from '@lexical/rich-text';
-import {$isListNode, ListItemNode, ListNode, registerList} from '@lexical/list';
-import {AutoLinkNode, $isLinkNode, LinkNode} from '@lexical/link';
-import {CodeHighlightNode, CodeNode} from '@lexical/code';
-import {
-  createEmptyHistoryState,
-  registerHistory,
-  type HistoryState,
-} from '@lexical/history';
+import { $isListNode, ListItemNode, ListNode, registerList } from '@lexical/list';
+import { AutoLinkNode, $isLinkNode, LinkNode } from '@lexical/link';
+import { CodeHighlightNode, CodeNode } from '@lexical/code';
+import { createEmptyHistoryState, registerHistory, type HistoryState } from '@lexical/history';
 import DOMPurify from 'dompurify';
 
 /**
@@ -82,6 +90,11 @@ const DEFAULT_NODES: readonly LexicalNodeConfig[] = [
   AutoLinkNode,
   CodeNode,
   CodeHighlightNode,
+  // Structured content (M2): tables. The commands and the transforms that
+  // keep Table > Row > Cell invariants are registered on mount.
+  TableNode,
+  TableRowNode,
+  TableCellNode,
 ];
 
 const EMPTY_MARKS: ReadonlySet<string> = new Set();
@@ -145,8 +158,8 @@ export class LaEditorController {
   readonly json = signal<SerializedEditorState | null>(null);
   /**
    * Marks active at the selection anchor: text formats (`bold`, `italic`,
-   * `underline`, `strikethrough`, `code`) plus block context (`heading`,
-   * `quote`, `list`) and `link`. Only re-set when the set actually changes,
+   * `underline`, `strikethrough`, `code`), block context (`heading`, `quote`,
+   * `list`, `table`) and `link`. Only re-set when the set actually changes,
    * so selection-only commits don't thrash consumers.
    */
   readonly activeMarks = signal<ReadonlySet<string>>(EMPTY_MARKS);
@@ -166,6 +179,7 @@ export class LaEditorController {
   private readonly config: LaEditorConfig;
   private readonly historyState: HistoryState;
   private readonly disposers: Array<() => void> = [];
+  private readonly commandDisposers: Array<() => void> = [];
   private unregisterUpdateListener: (() => void) | undefined;
   private destroyed = false;
 
@@ -199,11 +213,10 @@ export class LaEditorController {
     // registration left the first signal value to the mercy of a later async
     // reconcile.
     this.unregisterUpdateListener = this.editor.registerUpdateListener(
-      ({editorState, dirtyLeaves, dirtyElements, tags}) => {
+      ({ editorState, dirtyLeaves, dirtyElements, tags }) => {
         editorState.read(
           () => {
-            const contentChanged =
-              dirtyLeaves.size > 0 || dirtyElements.size > 0;
+            const contentChanged = dirtyLeaves.size > 0 || dirtyElements.size > 0;
             // Selection-only commits (caret moves, focus) are frequent:
             // re-resolving activeMarks is cheap and must run for them, but
             // full-document serialization is O(document) and must not.
@@ -217,12 +230,12 @@ export class LaEditorController {
               // updates (seeding, setHtml) are tagged, and selection-only
               // commits carry no dirty nodes.
               if (!tags.has(INTERNAL_TAG) && this.onUpdate !== undefined) {
-                this.onUpdate({html, text});
+                this.onUpdate({ html, text });
               }
             }
             this.updateActiveMarks($getSelection());
           },
-          {editor: this.editor},
+          { editor: this.editor },
         );
       },
     );
@@ -237,6 +250,11 @@ export class LaEditorController {
     // and the toggle command lands with the M3 UI package.
     this.disposers.push(registerRichText(this.editor));
     this.disposers.push(registerList(this.editor));
+    // Structured content (M2): the table command layer (`INSERT_TABLE_COMMAND`,
+    // table-aware clipboard handling) plus the transforms that keep the
+    // Table > Row > Cell invariants intact (padding ragged rows, unwrapping
+    // misplaced cells). Requires the table nodes — they are in DEFAULT_NODES.
+    this.disposers.push(registerTablePlugin(this.editor));
     this.disposers.push(
       registerHistory(
         this.editor,
@@ -271,7 +289,7 @@ export class LaEditorController {
           root.append($createParagraphNode());
         }
       },
-      {discrete: true, tag: INTERNAL_TAG},
+      { discrete: true, tag: INTERNAL_TAG },
     );
     // Re-base undo/redo on the seeded document explicitly. The history plugin
     // happens to leave the stacks empty here (its `current` entry is still
@@ -302,6 +320,10 @@ export class LaEditorController {
       dispose();
     }
     this.disposers.length = 0;
+    for (const dispose of this.commandDisposers) {
+      dispose();
+    }
+    this.commandDisposers.length = 0;
     this.editor.setRootElement(null);
     this.onUpdate = undefined;
     // Derived state must not outlive the editor: a consumer still holding the
@@ -340,7 +362,7 @@ export class LaEditorController {
           root.append($createParagraphNode());
         }
       },
-      {discrete: true, tag: INTERNAL_TAG},
+      { discrete: true, tag: INTERNAL_TAG },
     );
     // A load is not an edit. Reset undo/redo so the imported document becomes
     // the new baseline: the first user edit is undoable back TO it, and Undo
@@ -380,7 +402,7 @@ export class LaEditorController {
    * commit fires and the cloned pending state is discarded with tags cleared.
    */
   private flushPendingUpdates(): void {
-    this.editor.update(() => {}, {discrete: true});
+    this.editor.update(() => {}, { discrete: true });
   }
 
   /**
@@ -395,6 +417,43 @@ export class LaEditorController {
     ...payload: CommandPayloadArgs<CommandPayloadType<TCommand>>
   ): boolean {
     return this.editor.dispatchCommand(command, ...payload);
+  }
+
+  /**
+   * The command registry: register a handler for a built-in or custom command
+   * on this controller's editor. Unlike nodes (fixed at editor construction),
+   * commands can be registered at any time — including before `mount` — and
+   * every registration is unregistered automatically on {@link destroy}.
+   *
+   * The returned function unregisters the handler early; it is idempotent.
+   * Calls after {@link destroy} are ignored (a no-op disposer is returned),
+   * mirroring the controller's post-destroy safety elsewhere.
+   *
+   * @example
+   * ```ts
+   * const off = controller.registerCommand(MY_COMMAND, payload => {
+   *   // ...payload is typed from the command...
+   *   return true;
+   * }, COMMAND_PRIORITY_EDITOR);
+   * ```
+   */
+  registerCommand<TPayload>(
+    command: LexicalCommand<TPayload>,
+    listener: CommandListener<TPayload>,
+    priority: CommandListenerPriority | CommandListenerPriorityBefore = COMMAND_PRIORITY_EDITOR,
+  ): () => void {
+    if (this.destroyed) {
+      return () => {};
+    }
+    const unregister = this.editor.registerCommand(command, listener, priority);
+    this.commandDisposers.push(unregister);
+    return () => {
+      const index = this.commandDisposers.indexOf(unregister);
+      if (index !== -1) {
+        this.commandDisposers.splice(index, 1);
+      }
+      unregister();
+    };
   }
 
   /** Wrap `editor.update` for programmatic content changes. */
@@ -438,9 +497,7 @@ export class LaEditorController {
           }
         }
       }
-      let ancestor: LexicalNode | null = $isElementNode(anchor)
-        ? anchor
-        : anchor.getParent();
+      let ancestor: LexicalNode | null = $isElementNode(anchor) ? anchor : anchor.getParent();
       while (ancestor !== null) {
         if ($isHeadingNode(ancestor)) {
           marks.add('heading');
@@ -450,16 +507,15 @@ export class LaEditorController {
           marks.add('list');
         } else if ($isLinkNode(ancestor)) {
           marks.add('link');
+        } else if ($isTableNode(ancestor)) {
+          marks.add('table');
         }
         ancestor = ancestor.getParent();
       }
     }
 
     const previous = this.activeMarks();
-    if (
-      previous.size !== marks.size ||
-      ![...marks].every((mark) => previous.has(mark))
-    ) {
+    if (previous.size !== marks.size || ![...marks].every((mark) => previous.has(mark))) {
       this.activeMarks.set(marks);
     }
   }
