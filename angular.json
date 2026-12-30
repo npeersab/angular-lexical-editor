@@ -108,6 +108,35 @@
           }
         }
       }
+    },
+    "lexical-angular-ui": {
+      "projectType": "library",
+      "root": "projects/lexical-angular-ui",
+      "sourceRoot": "projects/lexical-angular-ui",
+      "prefix": "lib",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:library",
+          "options": {
+            "tsConfig": "projects/lexical-angular-ui/tsconfig.lib.json"
+          },
+          "configurations": {
+            "production": {},
+            "development": {
+              "compilationMode": "full",
+              "declarationMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:karma",
+          "options": {
+            "tsConfig": "projects/lexical-angular-ui/tsconfig.spec.json",
+            "browsers": "ChromeHeadless"
+          }
+        }
+      }
     }
   }
 }

@@ -7,9 +7,8 @@
     "noPropertyAccessFromIndexSignature": true,
     "noImplicitReturns": true,
     "paths": {
-      "@npeersab/lexical-angular": [
-        "./projects/lexical-angular-core/src/public-api.ts"
-      ]
+      "@npeersab/lexical-angular": ["./projects/lexical-angular-core/src/public-api.ts"],
+      "@npeersab/lexical-angular-ui": ["./projects/lexical-angular-ui/src/public-api.ts"]
     },
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
@@ -37,6 +36,12 @@
     },
     {
       "path": "./projects/lexical-angular-core/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/lexical-angular-ui/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/lexical-angular-ui/tsconfig.spec.json"
     }
   ]
 }

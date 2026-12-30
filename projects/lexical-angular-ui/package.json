@@ -1,0 +1,18 @@
+{
+  "name": "@npeersab/lexical-angular-ui",
+  "version": "0.0.1",
+  "description": "Optional UI package for @npeersab/lexical-angular: toolbar primitives, a default toolbar, a bubble menu and a link editor. Headless-core-first — these components consume only the core's signals and commands.",
+  "peerDependencies": {
+    "@angular/core": "^22.3.0",
+    "@lexical/link": "^0.54.0",
+    "@lexical/list": "^0.54.0",
+    "@lexical/rich-text": "^0.54.0",
+    "@lexical/selection": "^0.54.0",
+    "@npeersab/lexical-angular": "^0.0.1",
+    "lexical": "^0.54.0"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/public-api.ts"
+  }
+}
