@@ -15,7 +15,8 @@ import { type LaEditorController } from '@npeersab/lexical-angular';
  * Pressed state: with `mark`, the button is pressed while that mark is in
  * `controller.activeMarks()` (and reports `aria-pressed`); with `active`, the
  * boolean overrides the mark lookup (for state the marks don't carry, like a
- * specific heading tag).
+ * specific heading tag). Disclosure buttons (ones controlling a popover) set
+ * `expanded`, reported as `aria-expanded`.
  *
  * Every button `(mousedown).preventDefault()`s: without it, clicking the
  * button moves focus and collapses the editor selection the command would
@@ -32,6 +33,7 @@ import { type LaEditorController } from '@npeersab/lexical-angular';
       [class.la-toolbar-button--active]="pressed()"
       [disabled]="disabled()"
       [attr.aria-pressed]="mark() === undefined && active() === undefined ? null : ariaPressed()"
+      [attr.aria-expanded]="ariaExpanded()"
       [attr.aria-label]="label() || null"
       [title]="label() || null"
       (click)="onClick()"
@@ -88,6 +90,12 @@ export class LaToolbarButtonComponent {
   readonly mark = input<string | undefined>(undefined);
   /** Explicit pressed state; overrides the `mark` lookup when set. */
   readonly active = input<boolean | undefined>(undefined);
+  /**
+   * Disclosure state for buttons that control a popover (e.g. the link
+   * editor) — rendered as `aria-expanded`. Leave undefined for plain
+   * action/toggle buttons.
+   */
+  readonly expanded = input<boolean | undefined>(undefined);
   readonly disabled = input(false);
   /** Accessible name (aria-label + title); the projected content stays visible. */
   readonly label = input('');
@@ -103,6 +111,12 @@ export class LaToolbarButtonComponent {
 
   /** `aria-pressed` value: only rendered for mark-driven buttons (see template). */
   protected readonly ariaPressed = computed(() => String(this.pressed()));
+
+  /** `aria-expanded` value: null (attribute absent) unless `expanded` is set. */
+  protected readonly ariaExpanded = computed(() => {
+    const expanded = this.expanded();
+    return expanded === undefined ? null : String(expanded);
+  });
 
   protected onClick(): void {
     // Without a controller the button is inert — handler included: it is an

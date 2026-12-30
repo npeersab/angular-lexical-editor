@@ -88,6 +88,7 @@ import { LaToolbarButtonComponent } from './toolbar-button';
           [controller]="controller()"
           [handler]="toggleLinkEditor"
           mark="link"
+          [expanded]="linkOpen()"
           label="Link"
           >🔗</la-toolbar-button
         >

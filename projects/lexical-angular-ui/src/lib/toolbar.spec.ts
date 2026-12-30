@@ -160,13 +160,16 @@ describe('LaToolbarComponent', () => {
 
   it('the link button opens and closes the link editor popover', () => {
     expect(fixture.nativeElement.querySelector('la-link-editor')).toBeNull();
+    expect(button('Link').getAttribute('aria-expanded')).toBe('false');
 
     button('Link').click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('la-link-editor')).not.toBeNull();
+    expect(button('Link').getAttribute('aria-expanded')).toBe('true');
 
     button('Link').click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('la-link-editor')).toBeNull();
+    expect(button('Link').getAttribute('aria-expanded')).toBe('false');
   });
 });

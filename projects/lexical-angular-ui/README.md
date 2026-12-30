@@ -84,6 +84,8 @@ Build your own toolbar on the same primitive:
   `[handler]` for arbitrary click logic (takes precedence when both are set).
 - `[mark]` — pressed state follows `controller.activeMarks().has(mark)` and
   reports `aria-pressed`; `[active]` overrides the mark lookup.
+- `[expanded]` — renders `aria-expanded` on disclosure buttons (ones that
+  open a popover, like the link button); leave unset for plain buttons.
 - Every button prevents the default `mousedown` so the editor selection
   survives the click.
 

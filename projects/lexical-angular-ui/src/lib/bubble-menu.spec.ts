@@ -132,6 +132,50 @@ describe('LaBubbleMenuComponent', () => {
     expect(menu()).toBeNull();
   });
 
+  it('stays frozen while its link popover is open, resumes hiding after close', async () => {
+    selectEditorText();
+    await selectionPass();
+    fixture.detectChanges();
+    expect(menu()).not.toBeNull();
+
+    // Open the link popover from the bubble menu.
+    const linkButton = fixture.nativeElement.querySelector(
+      'button[aria-label="Link"]',
+    ) as HTMLButtonElement;
+    expect(linkButton).toBeTruthy();
+    linkButton.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('la-link-editor')).not.toBeNull();
+
+    // While the popover is open its input owns the DOM selection — a
+    // selection leaving the editor must NOT hide the menu (the popover
+    // would vanish from under the user mid-edit).
+    selectOutsideText();
+    await selectionPass();
+    fixture.detectChanges();
+    expect(menu()).not.toBeNull();
+
+    // Closing the popover resumes the visibility rules. Prove it: a fresh
+    // selection inside the editor re-shows the menu (the freeze is over),
+    // then a selection leaving the editor hides it again.
+    const closeButton = fixture.nativeElement.querySelector(
+      'button[aria-label="Close link editor"]',
+    ) as HTMLButtonElement;
+    closeButton.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('la-link-editor')).toBeNull();
+
+    selectEditorText();
+    await selectionPass();
+    fixture.detectChanges();
+    expect(menu()).not.toBeNull();
+
+    selectOutsideText();
+    await selectionPass();
+    fixture.detectChanges();
+    expect(menu()).toBeNull();
+  });
+
   it('formats through the bubble button', async () => {
     selectEditorText();
     await selectionPass();

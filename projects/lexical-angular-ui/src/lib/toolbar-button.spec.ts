@@ -151,6 +151,19 @@ describe('LaToolbarButtonComponent', () => {
     expect(button().getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('expanded renders aria-expanded; absent by default', () => {
+    // Plain action buttons carry no aria-expanded (it is for disclosures).
+    expect(button().hasAttribute('aria-expanded')).toBe(false);
+
+    fixture.componentRef.setInput('expanded', false);
+    fixture.detectChanges();
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+
+    fixture.componentRef.setInput('expanded', true);
+    fixture.detectChanges();
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('prevents the default mousedown so the editor selection survives', () => {
     // Without preventDefault, clicking a toolbar button moves focus and
     // collapses the selection the command would act on.
