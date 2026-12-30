@@ -1,6 +1,11 @@
-import {Component} from '@angular/core';
+import {Component, signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {FormsModule} from '@angular/forms';
+import {
+  FormControl,
+  FormsModule,
+  ReactiveFormsModule,
+} from '@angular/forms';
+import {form, FormField} from '@angular/forms/signals';
 import {By} from '@angular/platform-browser';
 import {CONTROLLED_TEXT_INSERTION_COMMAND} from 'lexical';
 import {LaEditorController} from './editor.controller';
@@ -16,6 +21,25 @@ const tick = (): Promise<void> =>
 })
 class NgModelHostComponent {
   value = '<p>initial</p>';
+}
+
+@Component({
+  standalone: true,
+  imports: [LexicalEditorComponent, ReactiveFormsModule],
+  template: '<la-editor [formControl]="control" />',
+})
+class ReactiveHostComponent {
+  control = new FormControl('<p>initial</p>');
+}
+
+@Component({
+  standalone: true,
+  imports: [LexicalEditorComponent, FormField],
+  template: '<la-editor [formField]="formCtl.body" />',
+})
+class SignalFormsHostComponent {
+  model = signal({body: '<p>initial</p>'});
+  formCtl = form(this.model);
 }
 
 /** Put a real DOM selection at the start of the first paragraph. */
@@ -175,6 +199,94 @@ describe('LexicalEditorComponent', () => {
     await tick();
 
     expect(hostFixture.componentInstance.value).toContain('!');
+    hostFixture.destroy();
+  });
+
+  it('round-trips through a reactive FormControl', async () => {
+    const hostFixture = TestBed.createComponent(ReactiveHostComponent);
+    hostFixture.detectChanges();
+    await tick();
+
+    const editorDebug = hostFixture.debugElement.query(
+      By.directive(LexicalEditorComponent),
+    );
+    const editorComponent =
+      editorDebug.componentInstance as LexicalEditorComponent;
+    // The control's initial value is imported into the editor.
+    expect(editorComponent.controller!.text()).toBe('initial');
+    // An enabled control keeps the editor editable.
+    expect(editorComponent.controller!.editor.isEditable()).toBe(true);
+
+    // A user edit flows back into control.value through the real DOM input
+    // path (not dispatchCommand — see the ngModel spec for why).
+    const contentEl = editorDebug.nativeElement.querySelector(
+      '.la-editor__content',
+    ) as HTMLElement;
+    selectFirstParagraph(contentEl);
+    contentEl.dispatchEvent(
+      new InputEvent('beforeinput', {
+        inputType: 'insertText',
+        data: '!',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }),
+    );
+    await tick();
+    expect(hostFixture.componentInstance.control.value).toContain('!');
+
+    // Disabling the control routes through setDisabledState and makes the
+    // editor read-only; re-enabling restores it. This is the exact wiring the
+    // setDisabledState-inversion regression broke.
+    hostFixture.componentInstance.control.disable();
+    await tick();
+    expect(editorComponent.controller!.editor.isEditable()).toBe(false);
+
+    hostFixture.componentInstance.control.enable();
+    await tick();
+    expect(editorComponent.controller!.editor.isEditable()).toBe(true);
+
+    hostFixture.destroy();
+  });
+
+  it('interops with Signal Forms via the ControlValueAccessor path', async () => {
+    // Signal Forms (`@angular/forms/signals`, stable in Angular 22+) binds a
+    // field to a UI control with the `FormField` directive. For components
+    // that provide a `ControlValueAccessor` it supplies a fake `NgControl`,
+    // so `<la-editor>` works with Signal Forms with no extra integration —
+    // this spec pins that guarantee. First-class `FormValueControl` support
+    // is a separate (post-M1) decision: it must NOT be implemented alongside
+    // `ControlValueAccessor` on the same component.
+    const hostFixture = TestBed.createComponent(SignalFormsHostComponent);
+    hostFixture.detectChanges();
+    await tick();
+
+    const editorDebug = hostFixture.debugElement.query(
+      By.directive(LexicalEditorComponent),
+    );
+    const editorComponent =
+      editorDebug.componentInstance as LexicalEditorComponent;
+    // The field's initial value is imported into the editor.
+    expect(editorComponent.controller!.text()).toBe('initial');
+
+    // A user edit flows back into the Signal Forms model through the real DOM
+    // input path.
+    const contentEl = editorDebug.nativeElement.querySelector(
+      '.la-editor__content',
+    ) as HTMLElement;
+    selectFirstParagraph(contentEl);
+    contentEl.dispatchEvent(
+      new InputEvent('beforeinput', {
+        inputType: 'insertText',
+        data: '!',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }),
+    );
+    await tick();
+
+    expect(hostFixture.componentInstance.model().body).toContain('!');
     hostFixture.destroy();
   });
 });

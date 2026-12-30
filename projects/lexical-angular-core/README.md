@@ -40,13 +40,27 @@ npm install @npeersab/lexical-angular lexical @lexical/rich-text @lexical/list @
 
 ### Forms (two-way binding)
 
+The component is a standard `ControlValueAccessor`, so it works with every Angular forms API:
+
 ```html
+<!-- Template-driven -->
 <la-editor [(ngModel)]="content" name="body" />
-<!-- or reactive: <la-editor [formControl]="control" /> -->
+
+<!-- Reactive -->
+<la-editor [formControl]="control" />
+
+<!-- Signal Forms (stable in Angular 22+) — binds via the ControlValueAccessor
+     interop; no extra integration needed -->
+<la-editor [formField]="myForm.body" />
 ```
 
 ```ts
 content = '<p>Hello</p>';
+control = new FormControl('<p>Hello</p>');
+
+// Signal Forms
+model = signal({body: '<p>Hello</p>'});
+myForm = form(this.model);
 ```
 
 ### Controller + toolbar signals
