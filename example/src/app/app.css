@@ -5,7 +5,10 @@
   max-width: 720px;
   margin: 2rem auto;
   padding: 0 1rem;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
   color: #1f2328;
 }
 h1 {
@@ -60,4 +63,10 @@ h1 {
   font-size: 0.85rem;
   color: #57606a;
   margin-right: 0.25rem;
+}
+/* Host-level spacing for the UI package's components — component internals
+   are styled by the package itself (no global CSS into its internals). */
+la-toolbar {
+  display: block;
+  margin-bottom: 0.75rem;
 }

@@ -1,29 +1,13 @@
 <main class="demo">
   <h1>Lexical Angular Editor</h1>
   <p class="subtitle">
-    Milestone 2 — structured content: tables, callouts, collapsibles, images, embeds, and a
-    consumer-defined custom block
+    Milestone 3 — optional UI: default toolbar, bubble menu and link editor on top of the headless
+    core (structured content: tables, callouts, collapsibles, images, embeds, custom blocks)
   </p>
 
-  <div class="toolbar">
-    <button type="button" (click)="toggleFormat('bold')" title="Bold">
-      <strong>B</strong>
-    </button>
-    <button type="button" (click)="toggleFormat('italic')" title="Italic">
-      <em>I</em>
-    </button>
-    <button type="button" (click)="toggleFormat('underline')" title="Underline">
-      <u>U</u>
-    </button>
-    <button type="button" (click)="toggleFormat('code')" title="Inline code">&lt;/&gt;</button>
-    <span class="toolbar__spacer"></span>
-    <button type="button" (click)="undo()" [disabled]="!controller()?.canUndo()" title="Undo">
-      ↩ Undo
-    </button>
-    <button type="button" (click)="redo()" [disabled]="!controller()?.canRedo()" title="Redo">
-      ↪ Redo
-    </button>
-  </div>
+  <!-- The packaged default toolbar (history / formats / block types / lists /
+       link) — pure dispatcher over the core's signals and commands. -->
+  <la-toolbar [controller]="controller()" />
 
   <div class="toolbar">
     <span class="toolbar__label">Blocks:</span>
@@ -56,6 +40,9 @@
     [ngModel]="content()"
     (ngModelChange)="content.set($event)"
   />
+
+  <!-- The bubble menu: select text inside the editor to see it. -->
+  <la-bubble-menu [controller]="controller()" />
 
   <section class="signals">
     <h2>Live state</h2>

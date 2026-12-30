@@ -1,14 +1,6 @@
 import { Component, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import {
-  $createParagraphNode,
-  $createTextNode,
-  $getRoot,
-  FORMAT_TEXT_COMMAND,
-  REDO_COMMAND,
-  UNDO_COMMAND,
-  type TextFormatType,
-} from 'lexical';
+import { $createParagraphNode, $createTextNode, $getRoot } from 'lexical';
 import {
   $createCalloutNode,
   $createCollapsibleContainerNode,
@@ -21,6 +13,7 @@ import {
   LexicalEditorComponent,
   TOGGLE_COLLAPSIBLE_COMMAND,
 } from '@npeersab/lexical-angular';
+import { LaBubbleMenuComponent, LaToolbarComponent } from '@npeersab/lexical-angular-ui';
 import { $createBannerNode, BannerNode } from './banner-node';
 
 /**
@@ -32,7 +25,7 @@ const DEMO_IMAGE_SRC =
 
 @Component({
   selector: 'app-root',
-  imports: [LexicalEditorComponent, FormsModule],
+  imports: [LexicalEditorComponent, LaToolbarComponent, LaBubbleMenuComponent, FormsModule],
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
@@ -61,18 +54,6 @@ export class App {
     const marks = this.controller()?.activeMarks();
     return marks !== undefined && marks.size > 0 ? [...marks].join(', ') : '(none)';
   });
-
-  protected readonly toggleFormat = (format: TextFormatType): void => {
-    this.controller()?.exec(FORMAT_TEXT_COMMAND, format);
-  };
-
-  protected readonly undo = (): void => {
-    this.controller()?.exec(UNDO_COMMAND, undefined);
-  };
-
-  protected readonly redo = (): void => {
-    this.controller()?.exec(REDO_COMMAND, undefined);
-  };
 
   // --- Structured content (M2) ------------------------------------------
 
