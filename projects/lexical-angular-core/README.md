@@ -1,64 +1,54 @@
-# LexicalAngularCore
+# lexical-angular-core
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+A headless, structured-content WYSIWYG editor core for Angular, built on [Lexical](https://lexical.dev/).
 
-## Code scaffolding
+> **Status:** Milestone 0 integration spike. This package will be published as `@npeersab/lexical-angular` in Milestone 1. It intentionally ships **no UI chrome** — the toolbar/menus will live in a separate, optional package.
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## What this does
 
-```bash
-ng generate component component-name
-```
+It mounts a Lexical editor inside an Angular component and provides a clean **signal bridge** between Lexical's editor state and Angular:
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+- Lexical's input runs **outside `NgZone`** (`runOutsideAngular`), so keystrokes don't trigger full-application change detection.
+- A `registerUpdateListener` reads the editor state and writes it into `html` / `text` **signals**.
+- Combined with `OnPush` + zoneless change detection, only the bindings that actually changed re-render.
 
-```bash
-ng generate --help
+## Requirements
+
+| Peer dependency | Version |
+| --- | --- |
+| `@angular/core` | `^22.3.0` |
+| `lexical` | `^0.54.0` |
+| `@lexical/html` | `^0.54.0` |
+| `@lexical/rich-text` | `^0.54.0` |
+
+## Usage
+
+```html
+<la-editor #editor></la-editor>
+
+<p>text: {{ editor.text() }}</p>
+<p>html: {{ editor.html() }}</p>
 ```
 
 ## Building
-
-To build the library, run:
 
 ```bash
 ng build lexical-angular-core
 ```
 
-This command will compile your project, and the build artifacts will be placed in the `dist/` directory.
+Build artifacts are emitted to `dist/lexical-angular-core`.
 
-### Publishing the Library
+## Testing
 
-Once the project is built, you can publish your library by following these steps:
-
-1. Navigate to the `dist` directory:
-
-   ```bash
-   cd dist/lexical-angular-core
-   ```
-
-2. Run the `npm publish` command to publish your library to the npm registry:
-   ```bash
-   npm publish
-   ```
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+Unit tests run with **Karma** in headless Chrome (this project does **not** use Vitest):
 
 ```bash
-ng test
+ng test lexical-angular-core
 ```
 
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
+## Publishing
 
 ```bash
-ng e2e
+cd dist/lexical-angular-core
+npm publish
 ```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

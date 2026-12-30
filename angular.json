@@ -73,7 +73,8 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "runner": "karma"
+            "runner": "karma",
+            "browsers": ["ChromeHeadless"]
           }
         }
       }
