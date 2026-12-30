@@ -1,7 +1,8 @@
 <main class="demo">
   <h1>Lexical Angular Editor</h1>
   <p class="subtitle">
-    Milestone 1 — headless core: controller, forms, history, marks
+    Milestone 2 — structured content: tables, callouts, collapsibles, images,
+    embeds
   </p>
 
   <div class="toolbar">
@@ -34,6 +35,28 @@
     >
       ↪ Redo
     </button>
+  </div>
+
+  <div class="toolbar">
+    <span class="toolbar__label">Blocks:</span>
+    <button
+      type="button"
+      (click)="insertTable()"
+      title="Insert a 2×3 table at the selection"
+    >
+      Table
+    </button>
+    <button type="button" (click)="insertCallout()">Callout</button>
+    <button type="button" (click)="insertCollapsible()">Collapsible</button>
+    <button
+      type="button"
+      (click)="toggleCollapsible()"
+      title="Toggle the collapsible containing the selection — click inside one first"
+    >
+      Toggle section
+    </button>
+    <button type="button" (click)="insertImage()">Image</button>
+    <button type="button" (click)="insertEmbed()">Embed</button>
   </div>
 
   <la-editor

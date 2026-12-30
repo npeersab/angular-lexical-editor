@@ -1,15 +1,32 @@
 import {Component, computed, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
   FORMAT_TEXT_COMMAND,
   REDO_COMMAND,
   UNDO_COMMAND,
   type TextFormatType,
 } from 'lexical';
 import {
+  $createCalloutNode,
+  $createCollapsibleContainerNode,
+  $createCollapsibleTitleNode,
+  $createEmbedNode,
+  $createImageNode,
+  INSERT_TABLE_COMMAND,
   LaEditorController,
   LexicalEditorComponent,
+  TOGGLE_COLLAPSIBLE_COMMAND,
 } from '@npeersab/lexical-angular';
+
+/**
+ * Offline demo image: an inline SVG data URI. Images allow `data:image/*`
+ * (scripts never run in an `<img>` context); embeds never allow `data:`.
+ */
+const DEMO_IMAGE_SRC =
+  "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='90'><rect width='160' height='90' rx='8' fill='%234a90d9'/><text x='80' y='52' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14'>demo image</text></svg>";
 
 @Component({
   selector: 'app-root',
@@ -49,5 +66,56 @@ export class App {
 
   protected readonly redo = (): void => {
     this.controller()?.exec(REDO_COMMAND, undefined);
+  };
+
+  // --- Structured content (M2) ------------------------------------------
+
+  /** Inserts at the selection — click into the editor first. */
+  protected readonly insertTable = (): void => {
+    this.controller()?.exec(INSERT_TABLE_COMMAND, {
+      rows: '2',
+      columns: '3',
+      includeHeaders: false,
+    });
+  };
+
+  protected readonly insertCallout = (): void => {
+    this.controller()?.update(() => {
+      const callout = $createCalloutNode('info');
+      callout.append(
+        $createParagraphNode().append($createTextNode('Callout — edit me.')),
+      );
+      $getRoot().append(callout);
+    });
+  };
+
+  protected readonly insertCollapsible = (): void => {
+    this.controller()?.update(() => {
+      const container = $createCollapsibleContainerNode(true);
+      container.append(
+        $createCollapsibleTitleNode().append($createTextNode('Show more')),
+      );
+      container.append(
+        $createParagraphNode().append($createTextNode('Hidden while closed.')),
+      );
+      $getRoot().append(container);
+    });
+  };
+
+  /** Toggles the collapsible containing the selection — click inside one. */
+  protected readonly toggleCollapsible = (): void => {
+    this.controller()?.exec(TOGGLE_COLLAPSIBLE_COMMAND);
+  };
+
+  protected readonly insertImage = (): void => {
+    this.controller()?.update(() => {
+      $getRoot().append($createImageNode(DEMO_IMAGE_SRC, 'Demo image'));
+    });
+  };
+
+  protected readonly insertEmbed = (): void => {
+    this.controller()?.update(() => {
+      $getRoot().append($createEmbedNode('https://example.com/'));
+    });
   };
 }

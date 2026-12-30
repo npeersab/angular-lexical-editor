@@ -2,7 +2,7 @@
 
 A headless, structured-content WYSIWYG editor core for Angular, built on [Lexical](https://lexical.dev/).
 
-> **Status:** Milestone 1 (headless core MVP). No toolbar/menus ship — those will live in a separate, optional package (`@npeersab/lexical-angular-ui`). The editable region carries minimal default styling (border, padding, focus ring), customizable via the `--la-border`, `--la-border-focus` and `--la-focus-ring` CSS variables.
+> **Status:** Milestone 2 (structured content). Tables, callouts, collapsible sections, images and embeds ship in the default node set. No toolbar/menus ship — those will live in a separate, optional package (`@npeersab/lexical-angular-ui`). The editable region carries minimal default styling (border, padding, focus ring), customizable via the `--la-border`, `--la-border-focus` and `--la-focus-ring` CSS variables.
 
 ## What this does
 
@@ -17,7 +17,7 @@ It mounts a Lexical editor inside an Angular component and provides a clean **si
 ## Installation
 
 ```bash
-npm install @npeersab/lexical-angular lexical @lexical/rich-text @lexical/list @lexical/link @lexical/code @lexical/history @lexical/html
+npm install @npeersab/lexical-angular lexical @lexical/rich-text @lexical/list @lexical/link @lexical/code @lexical/history @lexical/html @lexical/table
 ```
 
 ### Peer dependencies
@@ -33,8 +33,9 @@ npm install @npeersab/lexical-angular lexical @lexical/rich-text @lexical/list @
 | `@lexical/link` | `^0.54.0` |
 | `@lexical/code` | `^0.54.0` |
 | `@lexical/history` | `^0.54.0` |
+| `@lexical/table` | `^0.54.0` |
 
-`dompurify` is a direct dependency. It sanitizes everything imported through `writeValue`/`setHtml`. Paste/drop is **not** DOMPurify-sanitized; it relies on Lexical's registered-node import instead (`$generateNodesFromDOM` materializes only registered node types, and link URLs are scheme-checked on export). If you register node types that import arbitrary HTML via `config.nodes`, revisit this boundary.
+`dompurify` is a direct dependency. It sanitizes everything imported through `writeValue`/`setHtml` (with `<iframe>` explicitly allowed so embeds round-trip; `srcdoc` stays stripped). Paste/drop is **not** DOMPurify-sanitized; it relies on Lexical's registered-node import instead (`$generateNodesFromDOM` materializes only registered node types). Resource URLs (`<img src>`, `<iframe src>`) are scheme-checked twice: at the node importer (the gate on the unsanitized paste path) and again at DOM write. Link URLs are scheme-checked on export. If you register node types that import arbitrary HTML via `config.nodes`, revisit this boundary.
 
 ## Usage
 
@@ -104,6 +105,66 @@ controller.destroy();
   historyDelay: 500,              // undo/redo merge window (ms)
 }
 ```
+
+## Structured content
+
+The default node set ships beyond rich text: **tables, callouts, collapsible
+sections, images and embeds**. The library is headless — nodes render bare,
+semantic HTML and every styling hook is a `data-*` attribute, so consumers
+theme with plain CSS (no classes ship):
+
+| Node | Rendered HTML | Styling hook | JSON fields |
+| --- | --- | --- | --- |
+| Table | `<table><tr><td>` (`@lexical/table` nodes) | tag selectors | `@lexical/table` shape |
+| Callout | `<div data-la-callout="<kind>">` | `[data-la-callout="info"]`, … (kind is free-form, default `info`) | `calloutType` |
+| Collapsible | `<div data-la-collapsible="open\|closed">` + `<div data-la-collapsible-title>` | `[data-la-collapsible="closed"] > :not([data-la-collapsible-title]) { display: none }` | `open` (container) |
+| Image | `<img src alt>` (void, `contenteditable=false`) | tag selectors | `src`, `altText` |
+| Embed | `<iframe src>` (void, `contenteditable=false`) | tag selectors | `url` |
+
+```css
+/* Example: the whole styling contract for a closed collapsible */
+[data-la-collapsible='closed'] > :not([data-la-collapsible-title]) {
+  display: none;
+}
+```
+
+### Commands and utilities
+
+Selection-based and headless-friendly — all re-exported from the package:
+
+- `INSERT_TABLE_COMMAND` (`exec(INSERT_TABLE_COMMAND, {rows: '2', columns: '3'})`), plus `$insertTableRowAtSelection`, `$insertTableColumnAtSelection`, `$deleteTableRowAtSelection`, `$deleteTableColumnAtSelection`, `$mergeCells`, `$unmergeCell` (call inside `controller.update`).
+- `TOGGLE_COLLAPSIBLE_COMMAND` — toggles the collapsible containing the selection (range anchor or node selection).
+- `activeMarks` gains block-context marks: `table`, `callout`, `collapsible` (alongside `heading`, `quote`, `list`, text formats and `link`).
+
+Node factories (`$createCalloutNode`, `$createCollapsibleContainerNode`,
+`$createImageNode`, `$createEmbedNode`, …) are exported for programmatic
+document building; `controller.update(() => $getRoot().append(...))` is all
+it takes.
+
+### Custom commands
+
+Unlike nodes (fixed at editor construction), command handlers can be
+registered at any time:
+
+```ts
+const MY_COMMAND = createCommand<string>('MY_COMMAND');
+const off = controller.registerCommand(MY_COMMAND, (payload) => {
+  // ... runs in Lexical state scope; use $ helpers freely
+  return true; // handled
+});
+controller.exec(MY_COMMAND, 'arg');
+off(); // idempotent disposer; also torn down automatically on destroy
+```
+
+### Resource URL policy
+
+`<img>`/`<iframe>` sources are gated twice (fail-secure): the importer drops
+anything not positively safe — the paste/drop path never passes through
+DOMPurify, so the importer is its gate — and `createDOM`/`updateDOM` only
+write an accepted `src`. Allowed: `http:`/`https:`, schemeless/relative
+everywhere; `data:image/*` for images only. Never allowed: `data:` in
+iframes, any other explicit scheme, values with control characters
+(scheme obfuscation), empty values.
 
 ## Building
 

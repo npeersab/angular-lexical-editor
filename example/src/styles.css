@@ -1,1 +1,68 @@
-/* You can add global styles to this file, and also import other style files */
+/* Demo styling for the library's structured content.
+ *
+ * This is the library's styling contract in practice: the nodes ship no
+ * classes — every hook is a data attribute, so these global rules are all a
+ * consumer needs. They live here rather than in a component stylesheet
+ * because Angular's emulated view encapsulation does not reach DOM Lexical
+ * creates at runtime.
+ */
+
+/* Tables */
+la-editor table {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+}
+la-editor th,
+la-editor td {
+  border: 1px solid #d0d7de;
+  padding: 0.25rem 0.5rem;
+  min-width: 3rem;
+}
+
+/* Callouts — the kind rides on the attribute */
+la-editor [data-la-callout] {
+  border-left: 4px solid #4a90d9;
+  background: #f0f6ff;
+  border-radius: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
+}
+la-editor [data-la-callout='warning'] {
+  border-left-color: #d29922;
+  background: #fff8e6;
+}
+
+/* Collapsibles — the open/closed state rides on the attribute. The hide
+ * rule below is the consumer's to write: that is the headless contract. */
+la-editor [data-la-collapsible] {
+  border: 1px solid #d0d7de;
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
+}
+la-editor [data-la-collapsible-title] {
+  font-weight: 600;
+  cursor: pointer;
+}
+la-editor [data-la-collapsible='closed']
+  > :not([data-la-collapsible-title]) {
+  display: none;
+}
+
+/* Embedded resources. <img>/<iframe> are inline-replaced by HTML default —
+ * the nodes are block-level in the Lexical model, so styling them block is
+ * the consumer's call (here and in most real stylesheets). */
+la-editor img {
+  display: block;
+  max-width: 100%;
+  border-radius: 0.375rem;
+}
+la-editor iframe {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: 270px;
+  border: 1px solid #d0d7de;
+  border-radius: 0.375rem;
+  margin: 0.5rem 0;
+}
