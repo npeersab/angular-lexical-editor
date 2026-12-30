@@ -1,0 +1,14 @@
+{
+  "name": "lexical-angular-core",
+  "version": "0.0.1",
+  "peerDependencies": {
+    "@angular/core": "^22.3.0",
+    "@lexical/html": "^0.54.0",
+    "@lexical/rich-text": "^0.54.0",
+    "lexical": "^0.54.0"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/public-api.ts"
+  }
+}

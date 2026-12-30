@@ -32,9 +32,7 @@
                 "input": "public"
               }
             ],
-            "styles": [
-              "src/styles.css"
-            ]
+            "styles": ["src/styles.css"]
           },
           "configurations": {
             "production": {
@@ -76,6 +74,35 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "runner": "karma"
+          }
+        }
+      }
+    },
+    "lexical-angular-core": {
+      "projectType": "library",
+      "root": "projects/lexical-angular-core",
+      "sourceRoot": "projects/lexical-angular-core",
+      "prefix": "lib",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:library",
+          "options": {
+            "tsConfig": "projects/lexical-angular-core/tsconfig.lib.json"
+          },
+          "configurations": {
+            "production": {},
+            "development": {
+              "compilationMode": "full",
+              "declarationMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:karma",
+          "options": {
+            "tsConfig": "projects/lexical-angular-core/tsconfig.spec.json",
+            "browsers": "ChromeHeadless"
           }
         }
       }
