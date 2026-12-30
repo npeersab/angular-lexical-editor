@@ -106,6 +106,16 @@ export class LexicalEditorComponent
    */
   private pendingValue: string | null | undefined;
 
+  /**
+   * Same buffer for `setDisabledState`: Angular's `setUpControlValueAccessor`
+   * calls `writeValue()` and `setDisabledState()` back-to-back, and hook
+   * ordering between a component and the form directives on its element is
+   * not guaranteed — so a control disabled at init can deliver the flag
+   * before mount. Without this, such an editor mounts editable and accepts
+   * input into a disabled model.
+   */
+  private pendingDisabled: boolean | undefined;
+
   ngOnInit(): void {
     const controller = new LaEditorController(this.config);
     controller.onUpdate = ({html}) => this.onChange(html);
@@ -115,6 +125,10 @@ export class LexicalEditorComponent
       if (this.pendingValue !== undefined) {
         controller.setHtml(this.pendingValue ?? '');
         this.pendingValue = undefined;
+      }
+      if (this.pendingDisabled !== undefined) {
+        controller.editor.setEditable(!this.pendingDisabled);
+        this.pendingDisabled = undefined;
       }
     };
 
@@ -159,9 +173,17 @@ export class LexicalEditorComponent
    * straight through would make a freshly bound, enabled editor read-only and
    * silently swallow all keyboard input (DOM event handlers are gated on
    * `editor.isEditable()`).
+   *
+   * A call that lands before mount is buffered (`pendingDisabled`) and applied
+   * right after mount — see the field docs for why the ordering is not
+   * guaranteed.
    */
   setDisabledState(isDisabled: boolean): void {
-    this.controller?.editor.setEditable(!isDisabled);
+    if (this.controller === undefined) {
+      this.pendingDisabled = isDisabled;
+      return;
+    }
+    this.controller.editor.setEditable(!isDisabled);
   }
 
   private handleBlur(): void {

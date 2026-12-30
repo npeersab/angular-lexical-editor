@@ -34,6 +34,15 @@ class ReactiveHostComponent {
 
 @Component({
   standalone: true,
+  imports: [LexicalEditorComponent, ReactiveFormsModule],
+  template: '<la-editor [formControl]="control" />',
+})
+class DisabledReactiveHostComponent {
+  control = new FormControl({value: '<p>initial</p>', disabled: true});
+}
+
+@Component({
+  standalone: true,
   imports: [LexicalEditorComponent, FormField],
   template: '<la-editor [formField]="formCtl.body" />',
 })
@@ -130,6 +139,24 @@ describe('LexicalEditorComponent', () => {
     await tick();
 
     expect(fixture.componentInstance.controller!.text()).toBe('early');
+  });
+
+  it('buffers a setDisabledState that lands before mount', () => {
+    // setUpControlValueAccessor calls writeValue() and setDisabledState()
+    // back-to-back, and Angular does not guarantee hook ordering between a
+    // component and the form directives on its element — so a control
+    // disabled at init can deliver the flag before ngOnInit mounts the
+    // editor. Without the buffer, such an editor mounts editable.
+    const fixture = TestBed.createComponent(LexicalEditorComponent);
+    created.push(fixture);
+    fixture.componentInstance.setDisabledState(true);
+
+    // ngOnInit mounts and applies the buffered flag.
+    fixture.detectChanges();
+
+    expect(
+      fixture.componentInstance.controller!.editor.isEditable(),
+    ).toBe(false);
   });
 
   it('user edits propagate through onChange', async () => {
@@ -265,6 +292,49 @@ describe('LexicalEditorComponent', () => {
     await tick();
     expect(editorComponent.controller!.editor.isEditable()).toBe(true);
 
+    hostFixture.destroy();
+  });
+
+  it('mounts read-only when bound to a control disabled at init', async () => {
+    // A control disabled at init receives setDisabledState(true) during form
+    // setup (setUpControlValueAccessor passes control.disabled, and
+    // callSetDisabledState defaults to 'always'). The editor must mount
+    // read-only regardless of directive/component hook ordering — and real
+    // keystrokes must not mutate the disabled model.
+    const hostFixture = TestBed.createComponent(DisabledReactiveHostComponent);
+    hostFixture.detectChanges();
+    await tick();
+
+    const editorDebug = hostFixture.debugElement.query(
+      By.directive(LexicalEditorComponent),
+    );
+    const editorComponent =
+      editorDebug.componentInstance as LexicalEditorComponent;
+    expect(editorComponent.controller!.editor.isEditable()).toBe(false);
+    // A disabled control's value is still part of the form's value — the
+    // editor imports it like any other.
+    expect(editorComponent.controller!.text()).toBe('initial');
+
+    // A real DOM input event must not reach the disabled model: Lexical's
+    // event handlers are gated on isEditable().
+    const contentEl = editorDebug.nativeElement.querySelector(
+      '.la-editor__content',
+    ) as HTMLElement;
+    selectFirstParagraph(contentEl);
+    contentEl.dispatchEvent(
+      new InputEvent('beforeinput', {
+        inputType: 'insertText',
+        data: '!',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }),
+    );
+    await tick();
+
+    expect(hostFixture.componentInstance.control.value).toBe(
+      '<p>initial</p>',
+    );
     hostFixture.destroy();
   });
 
