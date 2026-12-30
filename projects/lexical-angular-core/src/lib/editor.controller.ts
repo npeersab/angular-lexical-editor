@@ -45,6 +45,8 @@ import {
   CollapsibleContainerNode,
   CollapsibleTitleNode,
 } from './nodes/collapsible';
+import { EmbedNode } from './nodes/embed';
+import { ImageNode } from './nodes/image';
 import { registerCollapsibleCommands } from './commands';
 import {
   $isHeadingNode,
@@ -107,6 +109,12 @@ const DEFAULT_NODES: readonly LexicalNodeConfig[] = [
   CalloutNode,
   CollapsibleContainerNode,
   CollapsibleTitleNode,
+  // Structured content (M2): embedded resources. Both are block-level void
+  // decorators whose src/url is scheme-gated at import and at DOM write
+  // (see nodes/url.ts); setHtml additionally lets <iframe> through
+  // DOMPurify so embeds round-trip the forms value.
+  ImageNode,
+  EmbedNode,
 ];
 
 const EMPTY_MARKS: ReadonlySet<string> = new Set();
@@ -353,17 +361,21 @@ export class LaEditorController {
    *
    * Security boundary: the HTML is sanitized with DOMPurify first (strips
    * scripts, event-handler attributes and dangerous URI schemes such as
-   * `javascript:`), then imported through `$generateNodesFromDOM`, which only
-   * materializes registered node types. The import runs as a single discrete
-   * (synchronously flushed, internally tagged) update after
-   * {@link flushPendingUpdates}, so it can never share a commit with a
-   * pending consumer update and never echoes back through
-   * {@link LaEditorController.onUpdate}. A load is not an edit: undo/redo is
-   * re-based on the imported document afterwards.
+   * `javascript:`; `iframe` is explicitly added so {@link EmbedNode}
+   * embeds round-trip — its `srcdoc` stays stripped), then imported
+   * through `$generateNodesFromDOM`, which only materializes registered
+   * node types. Resource URLs (`<img src>`, `<iframe src>`) are validated
+   * again at the node importer — the paste/drop path does not pass through
+   * DOMPurify, so those importers are the gate there (plan §8). The import
+   * runs as a single discrete (synchronously flushed, internally tagged)
+   * update after {@link flushPendingUpdates}, so it can never share a
+   * commit with a pending consumer update and never echoes back through
+   * {@link LaEditorController.onUpdate}. A load is not an edit: undo/redo
+   * is re-based on the imported document afterwards.
    */
   setHtml(html: string): void {
     this.flushPendingUpdates();
-    const clean = DOMPurify.sanitize(html);
+    const clean = DOMPurify.sanitize(html, { ADD_TAGS: ['iframe'] });
     const dom = new DOMParser().parseFromString(clean, 'text/html');
     this.editor.update(
       () => {
