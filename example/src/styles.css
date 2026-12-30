@@ -44,15 +44,17 @@ la-editor [data-la-collapsible-title] {
   font-weight: 600;
   cursor: pointer;
 }
-la-editor [data-la-collapsible='closed']
-  > :not([data-la-collapsible-title]) {
+la-editor [data-la-collapsible='closed'] > :not([data-la-collapsible-title]) {
   display: none;
 }
 
 /* Embedded resources. <img>/<iframe> are inline-replaced by HTML default —
  * the nodes are block-level in the Lexical model, so styling them block is
- * the consumer's call (here and in most real stylesheets). */
-la-editor img {
+ * the consumer's call (here and in most real stylesheets). The :not()
+ * excludes Lexical's zero-size decorator-boundary anchors, which are also
+ * <img> elements (harmless if matched — they carry inline absolute/zero-size
+ * styles — but the anchor is not content). */
+la-editor img:not([data-lexical-decorator-boundary]) {
   display: block;
   max-width: 100%;
   border-radius: 0.375rem;

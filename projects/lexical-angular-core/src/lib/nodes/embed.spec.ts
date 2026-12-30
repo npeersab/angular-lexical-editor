@@ -83,6 +83,32 @@ describe('EmbedNode', () => {
     expect(reloaded.url).toBe('https://example.com/embed');
   });
 
+  it('normalizes a rejected URL on the JSON load path (parseEditorState gate)', async () => {
+    // Mirror of the image spec's JSON-channel pin: a rejected url in a
+    // persisted value must not re-enter node state through parseEditorState.
+    controller.update(() => {
+      const root = $getRoot();
+      root.clear();
+      root.append($createEmbedNode('https://example.com/embed'));
+    });
+    await tick();
+    const tampered = JSON.stringify(controller.json()!).replace(
+      'https://example.com/embed',
+      'javascript:alert(1)',
+    );
+
+    controller.editor.setEditorState(controller.editor.parseEditorState(JSON.parse(tampered)));
+    await tick();
+
+    const reloaded = controller.json()!.root.children[0]! as {
+      type: string;
+      url?: string;
+    };
+    expect(reloaded.type).toBe('embed');
+    expect(reloaded.url).toBe('');
+    expect(controller.html()).not.toContain('javascript:');
+  });
+
   it('gates dangerous urls at import even without DOMPurify (paste-path gate)', async () => {
     controller.update(() => {
       const parsed = new DOMParser().parseFromString(

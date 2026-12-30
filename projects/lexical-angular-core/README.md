@@ -22,20 +22,20 @@ npm install @npeersab/lexical-angular lexical @lexical/rich-text @lexical/list @
 
 ### Peer dependencies
 
-| Peer dependency | Version |
-| --- | --- |
-| `@angular/core` | `^22.3.0` |
-| `@angular/forms` | `^22.3.0` |
-| `lexical` | `^0.54.0` |
-| `@lexical/html` | `^0.54.0` |
+| Peer dependency      | Version   |
+| -------------------- | --------- |
+| `@angular/core`      | `^22.3.0` |
+| `@angular/forms`     | `^22.3.0` |
+| `lexical`            | `^0.54.0` |
+| `@lexical/html`      | `^0.54.0` |
 | `@lexical/rich-text` | `^0.54.0` |
-| `@lexical/list` | `^0.54.0` |
-| `@lexical/link` | `^0.54.0` |
-| `@lexical/code` | `^0.54.0` |
-| `@lexical/history` | `^0.54.0` |
-| `@lexical/table` | `^0.54.0` |
+| `@lexical/list`      | `^0.54.0` |
+| `@lexical/link`      | `^0.54.0` |
+| `@lexical/code`      | `^0.54.0` |
+| `@lexical/history`   | `^0.54.0` |
+| `@lexical/table`     | `^0.54.0` |
 
-`dompurify` is a direct dependency. It sanitizes everything imported through `writeValue`/`setHtml` (with `<iframe>` explicitly allowed so embeds round-trip; `srcdoc` stays stripped). Paste/drop is **not** DOMPurify-sanitized; it relies on Lexical's registered-node import instead (`$generateNodesFromDOM` materializes only registered node types). Resource URLs (`<img src>`, `<iframe src>`) are scheme-checked twice: at the node importer (the gate on the unsanitized paste path) and again at DOM write. Link URLs are scheme-checked on export. If you register node types that import arbitrary HTML via `config.nodes`, revisit this boundary.
+`dompurify` is a direct dependency. It sanitizes everything imported through `writeValue`/`setHtml` (with `<iframe>` explicitly allowed so embeds round-trip; `srcdoc` stays stripped). Paste/drop is **not** DOMPurify-sanitized; it relies on Lexical's registered-node import instead (`$generateNodesFromDOM` materializes only registered node types). Resource URLs (`<img src>`, `<iframe src>`) are scheme-checked on every input channel — node importer, JSON/schema parser, and DOM write (see [Resource URL policy](#resource-url-policy)). Link URLs are scheme-checked on export. If you register node types that import arbitrary HTML via `config.nodes`, revisit this boundary.
 
 ## Usage
 
@@ -60,7 +60,7 @@ content = '<p>Hello</p>';
 control = new FormControl('<p>Hello</p>');
 
 // Signal Forms
-model = signal({body: '<p>Hello</p>'});
+model = signal({ body: '<p>Hello</p>' });
 myForm = form(this.model);
 ```
 
@@ -70,9 +70,7 @@ myForm = form(this.model);
 <la-editor (ready)="editor = $event" />
 
 <button (click)="editor.exec(FORMAT_TEXT_COMMAND, 'bold')">Bold</button>
-<button (click)="editor.exec(UNDO_COMMAND)" [disabled]="!editor.canUndo()">
-  Undo
-</button>
+<button (click)="editor.exec(UNDO_COMMAND)" [disabled]="!editor.canUndo()">Undo</button>
 
 <p>active marks: {{ editor.activeMarks() | json }}</p>
 ```
@@ -84,12 +82,12 @@ editor?: LaEditorController; // set from (ready)
 ### Headless (no component)
 
 ```ts
-import {LaEditorController} from '@npeersab/lexical-angular';
+import { LaEditorController } from '@npeersab/lexical-angular';
 
-const controller = new LaEditorController({historyDelay: 300});
+const controller = new LaEditorController({ historyDelay: 300 });
 controller.mount(document.querySelector('#host')!);
 controller.setHtml('<p>Hi</p>');
-controller.onUpdate = ({html}) => save(html);
+controller.onUpdate = ({ html }) => save(html);
 // ...
 controller.destroy();
 ```
@@ -113,13 +111,20 @@ sections, images and embeds**. The library is headless — nodes render bare,
 semantic HTML and every styling hook is a `data-*` attribute, so consumers
 theme with plain CSS (no classes ship):
 
-| Node | Rendered HTML | Styling hook | JSON fields |
-| --- | --- | --- | --- |
-| Table | `<table><tr><td>` (`@lexical/table` nodes) | tag selectors | `@lexical/table` shape |
-| Callout | `<div data-la-callout="<kind>">` | `[data-la-callout="info"]`, … (kind is free-form, default `info`) | `calloutType` |
-| Collapsible | `<div data-la-collapsible="open\|closed">` + `<div data-la-collapsible-title>` | `[data-la-collapsible="closed"] > :not([data-la-collapsible-title]) { display: none }` | `open` (container) |
-| Image | `<img src alt>` (void, `contenteditable=false`) | tag selectors | `src`, `altText` |
-| Embed | `<iframe src>` (void, `contenteditable=false`) | tag selectors | `url` |
+| Node        | Rendered HTML                                                                  | Styling hook                                                                           | JSON fields            |
+| ----------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------------------- |
+| Table       | `<table><tr><td>` (`@lexical/table` nodes)                                     | tag selectors                                                                          | `@lexical/table` shape |
+| Callout     | `<div data-la-callout="<kind>">`                                               | `[data-la-callout="info"]`, … (kind is free-form, default `info`)                      | `calloutType`          |
+| Collapsible | `<div data-la-collapsible="open\|closed">` + `<div data-la-collapsible-title>` | `[data-la-collapsible="closed"] > :not([data-la-collapsible-title]) { display: none }` | `open` (container)     |
+| Image       | `<img src alt>` (void, `contenteditable=false`)                                | tag selectors                                                                          | `src`, `altText`       |
+| Embed       | `<iframe src>` (void, `contenteditable=false`)                                 | tag selectors                                                                          | `url`                  |
+
+> **Table exception:** `@lexical/table`'s nodes export cells with inline
+> `style` attributes (border / width / alignment — upstream behaviour).
+> Inside the editor `createDOM` writes no borders, so consumer CSS applies
+> there; when rendering an exported form value outside the editor, those
+> inline styles outrank stylesheet rules for cells. The temporary
+> `data-temporary-table-cell-lexical-key` attribute is stripped on export.
 
 ```css
 /* Example: the whole styling contract for a closed collapsible */
@@ -158,13 +163,23 @@ off(); // idempotent disposer; also torn down automatically on destroy
 
 ### Resource URL policy
 
-`<img>`/`<iframe>` sources are gated twice (fail-secure): the importer drops
-anything not positively safe — the paste/drop path never passes through
-DOMPurify, so the importer is its gate — and `createDOM`/`updateDOM` only
-write an accepted `src`. Allowed: `http:`/`https:`, schemeless/relative
-everywhere; `data:image/*` for images only. Never allowed: `data:` in
-iframes, any other explicit scheme, values with control characters
-(scheme obfuscation), empty values.
+`<img>`/`<iframe>` sources are fail-secure across all three input channels:
+
+- **DOM import** (`setHtml`, paste/drop): the node importers drop anything
+  not positively safe — the paste/drop path never passes through DOMPurify,
+  so the importer is its gate.
+- **JSON import** (`parseEditorState`/`setEditorState`, and the
+  `application/x-lexical-editor` clipboard MIME path): the schemas' parsers
+  normalize a rejected URL to the default, so it never enters node state.
+- **Programmatic setters**: trusted input (same posture as `LinkNode` URLs),
+  but `createDOM`/`updateDOM` only write an accepted `src`, so a rejected
+  URL never renders or exports.
+
+Allowed: `http:`/`https:`, schemeless/relative everywhere; `data:image/*` for
+images only. Never allowed: `data:` in iframes, any other explicit scheme,
+values with control characters (scheme obfuscation), empty values. The policy
+helpers (`isSafeResourceUrl`, `setSafeResourceSrc`) are exported so custom
+resource nodes can reuse the posture instead of re-implementing it.
 
 ## Building
 

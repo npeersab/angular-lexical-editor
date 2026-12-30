@@ -38,6 +38,7 @@ import {
   TableNode,
   TableRowNode,
   registerTablePlugin,
+  registerTableSelectionObserver,
 } from '@lexical/table';
 import { $isCalloutNode, CalloutNode } from './nodes/callout';
 import {
@@ -122,8 +123,9 @@ const EMPTY_MARKS: ReadonlySet<string> = new Set();
 /** Configuration for a {@link LaEditorController}. */
 export interface LaEditorConfig {
   /**
-   * Extra Lexical node classes to register alongside the built-in rich-text
-   * set (custom blocks, images, tables, ...). Fixed at editor construction:
+   * Extra Lexical node classes to register alongside the built-in set
+   * (rich text, tables, callouts, collapsibles, images, embeds — the
+   * built-ins need no registration). Fixed at editor construction:
    * Lexical has no runtime node registration, so this must be known before
    * the controller is created.
    */
@@ -276,6 +278,12 @@ export class LaEditorController {
     // Table > Row > Cell invariants intact (padding ragged rows, unwrapping
     // misplaced cells). Requires the table nodes — they are in DEFAULT_NODES.
     this.disposers.push(registerTablePlugin(this.editor));
+    // Structured content (M2): the table selection observer — the second
+    // half of @lexical/table's contract (registerTablePlugin's docstring
+    // pairs them): per-table TableSelection, cell navigation (Tab moves to
+    // the adjacent cell), drag selection and the selection highlight sync.
+    // Lazily attaches per table node, so registering pre-root is safe.
+    this.disposers.push(registerTableSelectionObserver(this.editor));
     // Structured content (M2): the built-in collapsible commands
     // (TOGGLE_COLLAPSIBLE_COMMAND).
     this.disposers.push(registerCollapsibleCommands(this.editor));

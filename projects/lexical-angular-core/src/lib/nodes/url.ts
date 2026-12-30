@@ -20,6 +20,19 @@
  *   `LinkNode.sanitizeUrl` guards against — `java\x00script:`, and WHATWG
  *   URL parsing strips ASCII tab/newline), and no legitimate URL contains
  *   them. Leading/trailing spaces are trimmed first, mirroring the browser.
+ *
+ * The three input channels, and their gate:
+ *
+ * - **DOM import** (`setHtml`, paste/drop): the node importers drop anything
+ *   the policy rejects — the gate on the unsanitized paste path.
+ * - **JSON import** (`parseEditorState`/`setEditorState`, and the
+ *   `application/x-lexical-editor` clipboard MIME path, which bypasses the
+ *   DOM importers): the node schemas run the policy in their `transformValue`
+ *   parsers, so a rejected URL parses to the default instead of entering node
+ *   state.
+ * - **Programmatic setters**: the consumer's own code writing its own value
+ *   is trusted input (same posture as `LinkNode` URLs); the DOM-write gate
+ *   still keeps a rejected URL from rendering or exporting.
  */
 
 // eslint-disable-next-line no-control-regex

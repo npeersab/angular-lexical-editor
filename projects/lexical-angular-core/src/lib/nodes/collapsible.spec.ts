@@ -1,7 +1,17 @@
-import { $createParagraphNode, $createTextNode, $getRoot } from 'lexical';
+import {
+  $createNodeSelection,
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  $setSelection,
+} from 'lexical';
 import { LaEditorController } from '../editor.controller';
 import { TOGGLE_COLLAPSIBLE_COMMAND } from '../commands';
-import { $createCollapsibleContainerNode, $createCollapsibleTitleNode } from './collapsible';
+import {
+  $createCollapsibleContainerNode,
+  $createCollapsibleTitleNode,
+  $isCollapsibleContainerNode,
+} from './collapsible';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -155,5 +165,56 @@ describe('CollapsibleContainerNode / CollapsibleTitleNode', () => {
     await tick();
 
     expect(controller.activeMarks().has('collapsible')).toBe(true);
+  });
+
+  it('does not claim unmarked or callout-marked divs (attribute gate)', async () => {
+    // Mirror of the callout spec's negative pin: the collapsible fetchers
+    // claim only their own marked divs, in either registration order.
+    controller.setHtml('<div>plain</div><div data-la-callout="info"><p>c</p></div>');
+    await tick();
+
+    const types = controller.json()!.root.children.map((child) => child.type);
+    expect(types).not.toContain('collapsible-container');
+    expect(types).not.toContain('collapsible-title');
+    expect(types).toContain('callout');
+  });
+
+  it('toggles from a node selection on the container or a descendant', async () => {
+    controller.setHtml(
+      '<div data-la-collapsible="open"><div data-la-collapsible-title>T</div><p>C</p></div>',
+    );
+    await tick();
+
+    // Node selection on the container itself.
+    controller.update(() => {
+      const container = $getRoot().getFirstChild();
+      if ($isCollapsibleContainerNode(container)) {
+        const selection = $createNodeSelection();
+        selection.add(container.getKey());
+        $setSelection(selection);
+      }
+    });
+    await tick();
+    expect(controller.exec(TOGGLE_COLLAPSIBLE_COMMAND)).toBe(true);
+    await tick();
+    expect(controller.html()).toContain('data-la-collapsible="closed"');
+
+    // Node selection on a descendant paragraph — the command walks up to
+    // the containing section.
+    controller.update(() => {
+      const container = $getRoot().getFirstChild();
+      if ($isCollapsibleContainerNode(container)) {
+        const paragraph = container.getLastChild();
+        const selection = $createNodeSelection();
+        if (paragraph !== null) {
+          selection.add(paragraph.getKey());
+        }
+        $setSelection(selection);
+      }
+    });
+    await tick();
+    expect(controller.exec(TOGGLE_COLLAPSIBLE_COMMAND)).toBe(true);
+    await tick();
+    expect(controller.html()).toContain('data-la-collapsible="open"');
   });
 });

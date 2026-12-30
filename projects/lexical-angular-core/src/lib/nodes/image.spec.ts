@@ -1,5 +1,5 @@
 import { $generateNodesFromDOM } from '@lexical/html';
-import { $getRoot } from 'lexical';
+import { $getRoot, REDO_COMMAND, UNDO_COMMAND } from 'lexical';
 import { LaEditorController } from '../editor.controller';
 import { $createImageNode, $isImageNode } from './image';
 
@@ -81,6 +81,34 @@ describe('ImageNode', () => {
     expect(reloaded.src).toBe('https://example.com/a.png');
     expect(reloaded.altText).toBe('x');
     expect(controller.html()).toContain('src="https://example.com/a.png"');
+  });
+
+  it('normalizes a rejected URL on the JSON load path (parseEditorState gate)', async () => {
+    // The JSON channel — persisted values re-loaded via parseEditorState and
+    // the application/x-lexical-editor clipboard MIME path — bypasses the DOM
+    // importers. The schema parser must normalize a rejected src to the
+    // default, or it would re-enter node state (and the JSON export) here.
+    controller.update(() => {
+      const root = $getRoot();
+      root.clear();
+      root.append($createImageNode('https://example.com/a.png', 'x'));
+    });
+    await tick();
+    const tampered = JSON.stringify(controller.json()!).replace(
+      'https://example.com/a.png',
+      'javascript:alert(1)',
+    );
+
+    controller.editor.setEditorState(controller.editor.parseEditorState(JSON.parse(tampered)));
+    await tick();
+
+    const reloaded = controller.json()!.root.children[0]! as {
+      type: string;
+      src?: string;
+    };
+    expect(reloaded.type).toBe('image');
+    expect(reloaded.src).toBe('');
+    expect(controller.html()).not.toContain('javascript:');
   });
 
   it('gates dangerous src at import even without DOMPurify (paste-path gate)', async () => {
@@ -181,5 +209,23 @@ describe('ImageNode', () => {
     expect(controller.text()).not.toContain('.png');
     // The document still round-trips: paragraph + image.
     expect(controller.json()!.root.children.length).toBe(2);
+  });
+
+  it('undoes and redoes an inserted image (void nodes live in history)', async () => {
+    controller.setHtml('<p>seed</p>');
+    await tick();
+    controller.update(() => {
+      $getRoot().append($createImageNode('https://example.com/a.png'));
+    });
+    await tick();
+    expect(controller.html()).toContain('<img');
+
+    controller.exec(UNDO_COMMAND, undefined);
+    await tick();
+    expect(controller.html()).not.toContain('<img');
+
+    controller.exec(REDO_COMMAND, undefined);
+    await tick();
+    expect(controller.html()).toContain('<img');
   });
 });

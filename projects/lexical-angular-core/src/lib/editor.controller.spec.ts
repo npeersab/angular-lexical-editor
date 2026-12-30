@@ -3,6 +3,8 @@ import {
   $createTextNode,
   $getRoot,
   $isElementNode,
+  COMMAND_PRIORITY_HIGH,
+  COMMAND_PRIORITY_LOW,
   CONTROLLED_TEXT_INSERTION_COMMAND,
   createCommand,
   IS_BOLD,
@@ -453,5 +455,52 @@ describe('LaEditorController', () => {
     // Post-destroy registration is a safe no-op, not a leak.
     const off = controller.registerCommand(TEST_COMMAND, () => true);
     expect(() => off()).not.toThrow();
+  });
+
+  it('honors the priority argument of registerCommand', () => {
+    // Higher priority consumes first; a declining higher-priority handler
+    // lets the lower-priority one run.
+    const ORDER_COMMAND = createCommand<string>('LA_TEST_ORDER');
+    const order: string[] = [];
+    controller.registerCommand(
+      ORDER_COMMAND,
+      () => {
+        order.push('high');
+        return true;
+      },
+      COMMAND_PRIORITY_HIGH,
+    );
+    controller.registerCommand(
+      ORDER_COMMAND,
+      () => {
+        order.push('low');
+        return true;
+      },
+      COMMAND_PRIORITY_LOW,
+    );
+
+    expect(controller.exec(ORDER_COMMAND, '')).toBe(true);
+    expect(order).toEqual(['high']);
+
+    const DECLINING_COMMAND = createCommand<string>('LA_TEST_DECLINING');
+    controller.registerCommand(
+      DECLINING_COMMAND,
+      () => {
+        order.push('high-declined');
+        return false;
+      },
+      COMMAND_PRIORITY_HIGH,
+    );
+    controller.registerCommand(
+      DECLINING_COMMAND,
+      () => {
+        order.push('low-ran');
+        return true;
+      },
+      COMMAND_PRIORITY_LOW,
+    );
+
+    expect(controller.exec(DECLINING_COMMAND, '')).toBe(true);
+    expect(order).toEqual(['high', 'high-declined', 'low-ran']);
   });
 });

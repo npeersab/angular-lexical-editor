@@ -12,6 +12,7 @@ import {
   type SerializedPartial,
   type Spread,
   stringValue,
+  transformValue,
   withField,
 } from 'lexical';
 
@@ -34,7 +35,14 @@ export type SerializedImageNode = Spread<
 >;
 
 const imageNodeSchema = nodeSchema<ImageNode>()({
-  src: withField(stringValue(''), { field: '__src' }),
+  // Parsing is fail-secure: a src that does not pass the policy — e.g. from
+  // persisted JSON re-loaded through `parseEditorState`, or from the
+  // `application/x-lexical-editor` clipboard MIME path, which bypasses the
+  // DOM importers — parses to the default instead of entering node state.
+  src: withField(
+    transformValue(stringValue(''), (value) => (isSafeResourceUrl(value, true) ? value : '')),
+    { field: '__src' },
+  ),
   altText: withField(stringValue(''), { field: '__altText' }),
 });
 
@@ -50,11 +58,15 @@ export interface ImageNode {
  * Headless contract:
  *
  * - The element is `<img src="…" alt="…">`; style it with plain CSS.
- * - `src` is policy-gated twice (plan §8, revisited for M2):
- *   1. **Import** — the `img` importer rejects anything
+ * - `src` is policy-gated on every input channel (plan §8, revisited for M2;
+ *   the full model is documented in `nodes/url.ts`):
+ *   1. **DOM import** — the `img` importer rejects anything
  *      {@link isSafeResourceUrl} does not positively accept (the paste/drop
  *      path never passes through DOMPurify, so the importer is its gate).
- *   2. **DOM write** — `createDOM`/`updateDOM` only write a `src` the policy
+ *   2. **JSON import** — the schema's `transformValue` parser normalizes a
+ *      rejected src to the default, closing the `parseEditorState` and
+ *      clipboard-MIME paths.
+ *   3. **DOM write** — `createDOM`/`updateDOM` only write a `src` the policy
  *      accepts, so a programmatically-set dangerous URL renders without one
  *      rather than crashing or echoing back (the `LinkNode.sanitizeUrl`
  *      posture).

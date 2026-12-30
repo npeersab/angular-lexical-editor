@@ -128,9 +128,12 @@ export class CalloutNode extends ElementNode {
 }
 
 function $convertCalloutElement(element: HTMLElement): DOMConversionOutput {
-  // A valueless attribute (`<div data-la-callout>`) reads as '' — treat it
-  // as the default kind, matching the constructor and schema defaults.
-  return { node: $createCalloutNode(element.getAttribute('data-la-callout') || 'info') };
+  // A valueless or empty attribute (`<div data-la-callout>`) reads as '' —
+  // treat it as the default kind, matching the constructor and schema
+  // defaults. (A truthiness check would also rewrite the kind "0", a
+  // legitimate free-form value.)
+  const raw = element.getAttribute('data-la-callout');
+  return { node: $createCalloutNode(raw === null || raw === '' ? 'info' : raw) };
 }
 
 /** Creates a {@link CalloutNode} of the given kind. */

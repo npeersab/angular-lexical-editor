@@ -12,6 +12,7 @@ import {
   type SerializedPartial,
   type Spread,
   stringValue,
+  transformValue,
   withField,
 } from 'lexical';
 
@@ -32,7 +33,14 @@ export type SerializedEmbedNode = Spread<
 >;
 
 const embedNodeSchema = nodeSchema<EmbedNode>()({
-  url: withField(stringValue(''), { field: '__url' }),
+  // Parsing is fail-secure: a url that does not pass the policy — e.g. from
+  // persisted JSON re-loaded through `parseEditorState`, or from the
+  // `application/x-lexical-editor` clipboard MIME path, which bypasses the
+  // DOM importers — parses to the default instead of entering node state.
+  url: withField(
+    transformValue(stringValue(''), (value) => (isSafeResourceUrl(value, false) ? value : '')),
+    { field: '__url' },
+  ),
 });
 
 export interface EmbedNode {
@@ -52,10 +60,12 @@ export interface EmbedNode {
  *   value round-trips the URL, and the host page owns the iframe policy.
  *   (`setHtml` allows the `iframe` tag through DOMPurify for this reason;
  *   `srcdoc` stays stripped.)
- * - `url` is policy-gated twice, exactly like {@link ImageNode}: the
- *   `iframe` importer rejects anything {@link isSafeResourceUrl} does not
- *   positively accept (the paste/drop path never passes through DOMPurify),
- *   and `createDOM`/`updateDOM` only write an accepted `src`.
+ * - `url` is policy-gated on every input channel, exactly like
+ *   {@link ImageNode}: the `iframe` importer rejects anything
+ *   {@link isSafeResourceUrl} does not positively accept (the paste/drop path
+ *   never passes through DOMPurify), the schema's `transformValue` parser
+ *   closes the JSON/clipboard-MIME path, and `createDOM`/`updateDOM` only
+ *   write an accepted `src`.
  * - Allowed schemes: `http:`/`https:` and schemeless (relative) values.
  *   `data:` is never allowed here — unlike an `<img>`, a `data:` iframe can
  *   execute scripts — and neither can any other explicit scheme.

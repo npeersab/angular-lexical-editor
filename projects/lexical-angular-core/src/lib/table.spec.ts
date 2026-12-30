@@ -7,9 +7,17 @@ import {
   $insertTableRowAtSelection,
   $isTableCellNode,
   $isTableNode,
+  $isTableSelection,
   INSERT_TABLE_COMMAND,
+  type TableNode,
 } from '@lexical/table';
-import { $getRoot, $isElementNode, type LexicalNode } from 'lexical';
+import {
+  $getSelection,
+  $getRoot,
+  $isElementNode,
+  $isRangeSelection,
+  type LexicalNode,
+} from 'lexical';
 import { LaEditorController } from './editor.controller';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -47,6 +55,42 @@ function tableGrid(controller: LaEditorController): number[] | null {
     walk($getRoot());
   });
   return grid.length > 0 ? grid : null;
+}
+
+/** Key of the table cell containing the selection anchor, or null. */
+function selectedCellKey(controller: LaEditorController): string | null {
+  return controller.read(() => {
+    const selection = $getSelection();
+    if (!$isRangeSelection(selection)) {
+      return null;
+    }
+    let node: LexicalNode | null = selection.anchor.getNode();
+    // The cell node's type is 'tablecell' — match via the type guard, not a
+    // string literal.
+    while (node !== null && !$isTableCellNode(node)) {
+      node = node.getParent();
+    }
+    return node?.getKey() ?? null;
+  });
+}
+
+/** Key of the cell at (row, col) of the first table, or null. */
+function cellKey(controller: LaEditorController, row: number, col: number): string | null {
+  return controller.read(() => {
+    const holder: { table: TableNode | null } = { table: null };
+    const walk = (node: LexicalNode): void => {
+      if ($isTableNode(node)) {
+        holder.table = node;
+        return;
+      }
+      if ($isElementNode(node)) {
+        node.getChildren().forEach(walk);
+      }
+    };
+    walk($getRoot());
+    const rowNode = holder.table?.getChildren()[row];
+    return $isElementNode(rowNode) ? (rowNode.getChildAtIndex(col)?.getKey() ?? null) : null;
+  });
 }
 
 describe('structured content: tables', () => {
@@ -198,5 +242,85 @@ describe('structured content: tables', () => {
     controller.setHtml('<p>outside</p>');
     await tick();
     expect(controller.activeMarks().has('table')).toBe(false);
+  });
+
+  it('moves the caret to the next cell on Tab (selection observer)', async () => {
+    await tick();
+    selectFirstParagraph(host);
+    await tick();
+    controller.exec(INSERT_TABLE_COMMAND, {
+      rows: '2',
+      columns: '2',
+      includeHeaders: false,
+    });
+    await tick();
+
+    const cells = [...host.querySelectorAll('td')];
+    expect(cells.length).toBe(4);
+    // The insert command leaves the caret in the first cell.
+    expect(cells[0]!.contains(window.getSelection()!.anchorNode)).toBe(true);
+
+    // A real keydown: core routes Tab through KEY_TAB_COMMAND, and the
+    // observer's handler moves the caret to the adjacent cell instead of
+    // letting the browser escape the editor.
+    host.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Tab',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await tick();
+
+    expect(selectedCellKey(controller)).toBe(cellKey(controller, 0, 1));
+  });
+
+  it('builds a TableSelection when dragging across cells', async () => {
+    await tick();
+    selectFirstParagraph(host);
+    await tick();
+    controller.exec(INSERT_TABLE_COMMAND, {
+      rows: '2',
+      columns: '2',
+      includeHeaders: false,
+    });
+    await tick();
+
+    const cells = [...host.querySelectorAll('td')];
+    expect(cells.length).toBe(4);
+    // Empty cells collapse to a couple of pixels without stylesheet input,
+    // and the observer hit-tests cells via elementsFromPoint — give them real
+    // geometry, as any consumer stylesheet would.
+    cells.forEach((cell) => {
+      cell.style.width = '60px';
+      cell.style.height = '40px';
+    });
+    cells[0]!.scrollIntoView({ block: 'center' });
+    const fire = (type: string, target: Element): void => {
+      const rect = target.getBoundingClientRect();
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          buttons: 1,
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2,
+        }),
+      );
+    };
+
+    // pointerdown starts the drag on cell (0,0); move and up on (0,1). The
+    // observer's window-level pointer handlers build a TableSelection.
+    fire('pointerdown', cells[0]!);
+    await tick();
+    fire('pointermove', cells[1]!);
+    await tick();
+    fire('pointerup', cells[1]!);
+    await tick();
+
+    controller.read(() => {
+      expect($isTableSelection($getSelection())).toBe(true);
+    });
   });
 });

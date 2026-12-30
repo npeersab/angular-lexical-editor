@@ -115,4 +115,17 @@ describe('CalloutNode', () => {
 
     expect(controller.activeMarks().has('callout')).toBe(true);
   });
+
+  it('does not claim unmarked or collapsible-marked divs (attribute gate)', async () => {
+    // The conversion cache picks the highest-priority non-null fetcher, so
+    // an ungated fetcher would silently steal every div. Pin the negative
+    // case: plain divs never become callouts, and collapsible-marked divs
+    // belong to the collapsible family.
+    controller.setHtml('<div>plain</div><div data-la-collapsible="open"><p>x</p></div>');
+    await tick();
+
+    const types = controller.json()!.root.children.map((child) => child.type);
+    expect(types).not.toContain('callout');
+    expect(types).toContain('collapsible-container');
+  });
 });
