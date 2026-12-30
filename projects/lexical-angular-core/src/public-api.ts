@@ -4,6 +4,9 @@
 
 export * from './lib/editor.controller';
 export * from './lib/lexical-editor';
+export * from './lib/commands';
+export * from './lib/nodes/callout';
+export * from './lib/nodes/collapsible';
 
 // Structured content (M2): tables. The library registers the table node set
 // and command layer by default; these re-exports keep consumers on a single

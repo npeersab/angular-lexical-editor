@@ -39,6 +39,13 @@ import {
   TableRowNode,
   registerTablePlugin,
 } from '@lexical/table';
+import { $isCalloutNode, CalloutNode } from './nodes/callout';
+import {
+  $isCollapsibleContainerNode,
+  CollapsibleContainerNode,
+  CollapsibleTitleNode,
+} from './nodes/collapsible';
+import { registerCollapsibleCommands } from './commands';
 import {
   $isHeadingNode,
   $isQuoteNode,
@@ -95,6 +102,11 @@ const DEFAULT_NODES: readonly LexicalNodeConfig[] = [
   TableNode,
   TableRowNode,
   TableCellNode,
+  // Structured content (M2): callouts and collapsible sections. The
+  // TOGGLE_COLLAPSIBLE_COMMAND handler is registered on mount.
+  CalloutNode,
+  CollapsibleContainerNode,
+  CollapsibleTitleNode,
 ];
 
 const EMPTY_MARKS: ReadonlySet<string> = new Set();
@@ -159,8 +171,9 @@ export class LaEditorController {
   /**
    * Marks active at the selection anchor: text formats (`bold`, `italic`,
    * `underline`, `strikethrough`, `code`), block context (`heading`, `quote`,
-   * `list`, `table`) and `link`. Only re-set when the set actually changes,
-   * so selection-only commits don't thrash consumers.
+   * `list`, `table`, `callout`, `collapsible`) and `link`. Only re-set when
+   * the set actually changes, so selection-only commits don't thrash
+   * consumers.
    */
   readonly activeMarks = signal<ReadonlySet<string>>(EMPTY_MARKS);
   /** Whether an undo entry is available. */
@@ -255,6 +268,9 @@ export class LaEditorController {
     // Table > Row > Cell invariants intact (padding ragged rows, unwrapping
     // misplaced cells). Requires the table nodes — they are in DEFAULT_NODES.
     this.disposers.push(registerTablePlugin(this.editor));
+    // Structured content (M2): the built-in collapsible commands
+    // (TOGGLE_COLLAPSIBLE_COMMAND).
+    this.disposers.push(registerCollapsibleCommands(this.editor));
     this.disposers.push(
       registerHistory(
         this.editor,
@@ -509,6 +525,10 @@ export class LaEditorController {
           marks.add('link');
         } else if ($isTableNode(ancestor)) {
           marks.add('table');
+        } else if ($isCalloutNode(ancestor)) {
+          marks.add('callout');
+        } else if ($isCollapsibleContainerNode(ancestor)) {
+          marks.add('collapsible');
         }
         ancestor = ancestor.getParent();
       }
