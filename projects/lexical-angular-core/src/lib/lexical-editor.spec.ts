@@ -1,90 +1,180 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import {
-  $createParagraphNode,
-  $createTextNode,
-  $getRoot,
-  CONTROLLED_TEXT_INSERTION_COMMAND,
-} from 'lexical';
-import { LexicalEditorComponent } from './lexical-editor';
+import {Component} from '@angular/core';
+import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {FormsModule} from '@angular/forms';
+import {By} from '@angular/platform-browser';
+import {CONTROLLED_TEXT_INSERTION_COMMAND} from 'lexical';
+import {LaEditorController} from './editor.controller';
+import {LexicalEditorComponent} from './lexical-editor';
+
+const tick = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0));
+
+@Component({
+  standalone: true,
+  imports: [LexicalEditorComponent, FormsModule],
+  template: '<la-editor [(ngModel)]="value" />',
+})
+class NgModelHostComponent {
+  value = '<p>initial</p>';
+}
+
+/** Put a real DOM selection at the start of the first paragraph. */
+function selectFirstParagraph(contentEl: HTMLElement): void {
+  contentEl.focus();
+  const paragraphEl = contentEl.querySelector('p');
+  if (!paragraphEl) {
+    throw new Error('no paragraph rendered');
+  }
+  const range = document.createRange();
+  range.setStart(paragraphEl, 0);
+  range.collapse(true);
+  const domSelection = window.getSelection();
+  domSelection?.removeAllRanges();
+  domSelection?.addRange(range);
+}
 
 describe('LexicalEditorComponent', () => {
-  let component: LexicalEditorComponent;
-  let fixture: ComponentFixture<LexicalEditorComponent>;
+  let created: ComponentFixture<LexicalEditorComponent>[];
 
   beforeEach(async () => {
+    created = [];
     await TestBed.configureTestingModule({
-      imports: [LexicalEditorComponent],
+      imports: [LexicalEditorComponent, FormsModule],
     }).compileComponents();
-
-    fixture = TestBed.createComponent(LexicalEditorComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
   afterEach(() => {
-    component.ngOnDestroy();
+    for (const fixture of created) {
+      fixture.componentInstance.ngOnDestroy();
+    }
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  function create(): ComponentFixture<LexicalEditorComponent> {
+    const fixture = TestBed.createComponent(LexicalEditorComponent);
+    fixture.detectChanges();
+    created.push(fixture);
+    return fixture;
+  }
+
+  it('creates and mounts the controller', () => {
+    const fixture = create();
+    expect(fixture.componentInstance).toBeTruthy();
+    expect(fixture.componentInstance.controller).toBeTruthy();
   });
 
-  it('seeds the empty document with a paragraph so it is immediately editable', async () => {
-    // A fresh root with no children reconciles to a contenteditable with no
-    // block element to place a caret in, which silently swallows the first
-    // keystroke. The component must seed the canonical empty paragraph.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+  it('emits the controller on ready', () => {
+    const fixture = TestBed.createComponent(LexicalEditorComponent);
+    let emitted: LaEditorController | undefined;
+    fixture.componentInstance.ready.subscribe((controller) => {
+      emitted = controller;
+    });
+    fixture.detectChanges();
+    created.push(fixture);
 
-    const { root } = component.editor.getEditorState().toJSON();
-    expect(root.children.length).toBe(1);
-    expect(root.children[0].type).toBe('paragraph');
-    expect(component.text()).toBe('');
+    expect(emitted).toBe(fixture.componentInstance.controller);
   });
 
-  it('applies intercepted keystrokes through the rich-text command layer', async () => {
-    // An intercepted keystroke (beforeinput into an empty block) dispatches
-    // CONTROLLED_TEXT_INSERTION_COMMAND; the registerRichText handler must be
-    // wired for it to actually mutate the document.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+  it('writeValue imports HTML without echoing it back through onChange', async () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const onChange = jasmine.createSpy('onChange');
+    component.registerOnChange(onChange);
 
-    // Give the editor a real DOM selection inside the seeded paragraph —
-    // the state a click leaves behind — because a new update re-resolves
-    // the selection from the DOM.
+    component.writeValue('<h1>Title</h1><p>Hello</p>');
+    await tick();
+
+    expect(component.controller!.text()).toBe('Title\n\nHello');
+    // The import runs as an internal (tagged) update — the forms layer must
+    // never see it as a user change.
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('user edits propagate through onChange', async () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const onChange = jasmine.createSpy('onChange');
+    component.registerOnChange(onChange);
+    await tick();
+
     const contentEl = fixture.nativeElement.querySelector(
       '.la-editor__content',
     ) as HTMLElement;
-    contentEl.focus();
-    const paragraphEl = contentEl.querySelector('p');
-    if (!paragraphEl) {
-      throw new Error('seeded paragraph was not rendered');
-    }
-    const range = document.createRange();
-    range.setStart(paragraphEl, 0);
-    range.collapse(true);
-    const domSelection = window.getSelection();
-    domSelection?.removeAllRanges();
-    domSelection?.addRange(range);
+    selectFirstParagraph(contentEl);
 
-    component.editor.dispatchCommand(CONTROLLED_TEXT_INSERTION_COMMAND, 'x');
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    component.controller!.editor.dispatchCommand(
+      CONTROLLED_TEXT_INSERTION_COMMAND,
+      'x',
+    );
+    await tick();
 
-    expect(component.text()).toBe('x');
-    expect(component.html()).toContain('x');
+    expect(onChange).toHaveBeenCalled();
+    expect(onChange.calls.mostRecent().args[0]).toContain('x');
   });
 
-  it('exposes editor content as html and text signals', async () => {
-    component.editor.update(() => {
-      const root = $getRoot();
-      root.clear();
-      const paragraph = $createParagraphNode();
-      paragraph.append($createTextNode('Hello Lexical'));
-      root.append(paragraph);
-    });
+  it('marks touched on blur', () => {
+    const fixture = create();
+    const onTouched = jasmine.createSpy('onTouched');
+    fixture.componentInstance.registerOnTouched(onTouched);
 
-    // Let Lexical flush its commit (synchronous or microtask) before asserting.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    const contentEl = fixture.nativeElement.querySelector(
+      '.la-editor__content',
+    ) as HTMLElement;
+    contentEl.dispatchEvent(new FocusEvent('blur'));
 
-    expect(component.text()).toContain('Hello Lexical');
-    expect(component.html()).toContain('Hello Lexical');
+    expect(onTouched).toHaveBeenCalled();
+  });
+
+  it('maps the control disabled state onto editor editability', () => {
+    const fixture = create();
+    const editor = fixture.componentInstance.controller!.editor;
+    // A freshly created editor is editable.
+    expect(editor.isEditable()).toBe(true);
+
+    // Angular calls setDisabledState with the *control's* state — the inverse
+    // of Lexical's editable. Regression: passing the flag straight through
+    // made an enabled editor read-only, and Lexical gates its DOM event
+    // handlers on isEditable(), silently swallowing every keystroke.
+    fixture.componentInstance.setDisabledState(true);
+    expect(editor.isEditable()).toBe(false);
+
+    fixture.componentInstance.setDisabledState(false);
+    expect(editor.isEditable()).toBe(true);
+  });
+
+  it('round-trips through ngModel via real DOM input events', async () => {
+    const hostFixture = TestBed.createComponent(NgModelHostComponent);
+    hostFixture.detectChanges();
+    await tick();
+
+    const editorDebug = hostFixture.debugElement.query(
+      By.directive(LexicalEditorComponent),
+    );
+    const editorComponent =
+      editorDebug.componentInstance as LexicalEditorComponent;
+    expect(editorComponent.controller!.text()).toBe('initial');
+    // Forms setup calls setDisabledState(false) for an enabled control; the
+    // editor must remain editable (see the setDisabledState regression spec).
+    expect(editorComponent.controller!.editor.isEditable()).toBe(true);
+
+    // Simulate a real keystroke through the DOM event layer — NOT
+    // dispatchCommand, which bypasses the isEditable gate on Lexical's event
+    // handlers and would miss the whole class of bug above.
+    const contentEl = editorDebug.nativeElement.querySelector(
+      '.la-editor__content',
+    ) as HTMLElement;
+    selectFirstParagraph(contentEl);
+    contentEl.dispatchEvent(
+      new InputEvent('beforeinput', {
+        inputType: 'insertText',
+        data: '!',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }),
+    );
+    await tick();
+
+    expect(hostFixture.componentInstance.value).toContain('!');
+    hostFixture.destroy();
   });
 });

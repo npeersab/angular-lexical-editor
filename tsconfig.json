@@ -7,7 +7,9 @@
     "noPropertyAccessFromIndexSignature": true,
     "noImplicitReturns": true,
     "paths": {
-      "lexical-angular-core": ["./projects/lexical-angular-core/src/public-api.ts"]
+      "@npeersab/lexical-angular": [
+        "./projects/lexical-angular-core/src/public-api.ts"
+      ]
     },
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,

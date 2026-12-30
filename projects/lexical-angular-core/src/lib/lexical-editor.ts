@@ -2,46 +2,54 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  EventEmitter,
+  forwardRef,
+  inject,
+  Input,
   NgZone,
   OnDestroy,
   OnInit,
+  Output,
   ViewChild,
-  inject,
-  signal,
 } from '@angular/core';
-import {
-  $createParagraphNode,
-  $getRoot,
-  createEditor,
-  LineBreakNode,
-  type LexicalEditor,
-  ParagraphNode,
-  RootNode,
-  TabNode,
-  TextNode,
-} from 'lexical';
-import { $generateHtmlFromNodes } from '@lexical/html';
-import { registerRichText } from '@lexical/rich-text';
+import {NG_VALUE_ACCESSOR, type ControlValueAccessor} from '@angular/forms';
+import {LaEditorController, type LaEditorConfig} from './editor.controller';
 
 /**
- * Headless Angular wrapper around a Lexical editor.
+ * Headless `<la-editor>` component: a thin lifecycle wrapper around
+ * {@link LaEditorController}.
  *
- * Mounts a Lexical `Editor` onto a `contenteditable` host element and bridges
- * its state into Angular signals (`html` / `text`) so consumers can react to
- * content changes with `OnPush` + zoneless change detection.
+ * - Mounts the controller's Lexical editor on an internal `contenteditable`
+ *   host outside `NgZone` (works zone-based and zoneless — the `NgZone`
+ *   injection is optional).
+ * - Implements `ControlValueAccessor`: HTML in via `writeValue` (sanitized),
+ *   HTML out via `onChange` on genuine content edits only — programmatic
+ *   imports and seeding never echo back into the forms layer.
+ * - Exposes the controller through `(ready)` and the `controller` property
+ *   (available after `ngOnInit`) for programmatic use: `exec`, signals,
+ *   undo/redo, ...
  *
- * @milestone 0 spike — minimal node set (root/paragraph/text/linebreak/tab)
- * plus the `registerRichText` mutation-command layer (without it, intercepted
- * keystrokes dispatch CONTROLLED_TEXT_INSERTION_COMMAND into the void).
- * Rich-text nodes, forms integration and custom structured nodes land in
- * later milestones.
+ * `[config]` is read at init and must not change afterwards: Lexical's node
+ * set is fixed at editor construction (there is no runtime node registration).
  */
 @Component({
   selector: 'la-editor',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [
+    {
+      provide: NG_VALUE_ACCESSOR,
+      useExisting: forwardRef(() => LexicalEditorComponent),
+      multi: true,
+    },
+  ],
   template: `
-    <div #root class="la-editor__content" contenteditable="true"></div>
+    <div
+      #root
+      class="la-editor__content"
+      contenteditable="true"
+      (blur)="handleBlur()"
+    ></div>
   `,
   styles: `
     :host {
@@ -62,9 +70,21 @@ import { registerRichText } from '@lexical/rich-text';
     }
   `,
 })
-export class LexicalEditorComponent implements OnInit, OnDestroy {
-  @ViewChild('root', { static: true })
+export class LexicalEditorComponent
+  implements OnInit, OnDestroy, ControlValueAccessor
+{
+  @ViewChild('root', {static: true})
   private readonly rootRef!: ElementRef<HTMLDivElement>;
+
+  /** Editor configuration — fixed at init (see class docs). */
+  @Input() config: LaEditorConfig = {};
+
+  /** Emits the controller once the editor is mounted and its signals are live. */
+  @Output()
+  readonly ready = new EventEmitter<LaEditorController>();
+
+  /** The controller. Available after `ngOnInit`, cleared on destroy. */
+  controller: LaEditorController | undefined;
 
   /**
    * Injected optionally so the component works in both zone-based and zoneless
@@ -72,71 +92,77 @@ export class LexicalEditorComponent implements OnInit, OnDestroy {
    * per-keystroke Lexical events don't trigger change-detection passes; when
    * absent (zoneless) the signals alone drive change detection.
    */
-  private readonly zone = inject(NgZone, { optional: true });
+  private readonly zone = inject(NgZone, {optional: true});
 
-  /** The underlying Lexical editor instance (escape hatch). */
-  readonly editor: LexicalEditor = createEditor({
-    namespace: 'lexical-angular-editor',
-    nodes: [RootNode, ParagraphNode, TextNode, LineBreakNode, TabNode],
-    onError: (error) => console.error('[la-editor]', error),
-  });
+  private onChange: (value: string) => void = () => {};
+  private onTouched: () => void = () => {};
 
-  /** Reactive HTML serialization of the editor content. */
-  readonly html = signal('');
-  /** Reactive plain-text content of the editor. */
-  readonly text = signal('');
-
-  private unregisterUpdateListener: (() => void) | undefined;
-  private disposeRichText: (() => void) | undefined;
+  /**
+   * A `writeValue` that lands before `ngOnInit` (forms directives may write
+   * the initial value during their own `ngOnChanges`) is stashed here and
+   * applied right after mount, so ordering can't lose the initial value.
+   */
+  private pendingValue: string | null | undefined;
 
   ngOnInit(): void {
-    const mount = (): void => {
-      this.editor.setRootElement(this.rootRef.nativeElement);
+    const controller = new LaEditorController(this.config);
+    controller.onUpdate = ({html}) => this.onChange(html);
 
-      // Core Lexical ships the update engine and nodes, but the editing
-      // behavior layer — most importantly the CONTROLLED_TEXT_INSERTION_COMMAND
-      // handler that applies intercepted keystrokes — lives in
-      // `registerRichText`. Without it, input into an empty block is silently
-      // swallowed (beforeinput is prevented, nothing is inserted).
-      this.disposeRichText = registerRichText(this.editor);
-
-      // A root with no children is not Lexical's canonical empty document:
-      // it reconciles to a contenteditable with no block element to place a
-      // caret in, so the first keystroke is silently swallowed (beforeinput
-      // is prevented, nothing is inserted). `createEditor` starts with an
-      // empty root, so seed the canonical single empty paragraph here — the
-      // same recovery Lexical applies in `setEditorState` for empty states
-      // arriving from outside the editor.
-      this.editor.update(() => {
-        const root = $getRoot();
-        if (root.getChildrenSize() === 0) {
-          root.append($createParagraphNode());
-        }
-      });
-
-      this.unregisterUpdateListener = this.editor.registerUpdateListener(
-        ({ editorState }) => {
-          editorState.read(
-            () => {
-              this.html.set($generateHtmlFromNodes(this.editor, null));
-              this.text.set($getRoot().getTextContent());
-            },
-            { editor: this.editor },
-          );
-        },
-      );
+    const doMount = (): void => {
+      controller.mount(this.rootRef.nativeElement);
+      if (this.pendingValue !== undefined) {
+        controller.setHtml(this.pendingValue ?? '');
+        this.pendingValue = undefined;
+      }
     };
 
     if (this.zone) {
-      this.zone.runOutsideAngular(mount);
+      this.zone.runOutsideAngular(doMount);
     } else {
-      mount();
+      doMount();
     }
+
+    this.controller = controller;
+    this.ready.emit(controller);
   }
 
   ngOnDestroy(): void {
-    this.unregisterUpdateListener?.();
-    this.disposeRichText?.();
-    this.editor.setRootElement(null);
+    this.controller?.destroy();
+    this.controller = undefined;
+  }
+
+  // --- ControlValueAccessor -------------------------------------------------
+
+  /** Import HTML into the editor (sanitized by the controller). */
+  writeValue(value: string | null): void {
+    if (this.controller === undefined) {
+      this.pendingValue = value;
+      return;
+    }
+    this.controller.setHtml(value ?? '');
+  }
+
+  registerOnChange(fn: (value: string) => void): void {
+    this.onChange = fn;
+  }
+
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
+  }
+
+  /**
+   * `isDisabled` is the *control's* disabled state — the inverse of Lexical's
+   * `editable`. Angular calls this on every control setup (including with
+   * `false` for an enabled control), so inverting matters: passing the flag
+   * straight through would make a freshly bound, enabled editor read-only and
+   * silently swallow all keyboard input (DOM event handlers are gated on
+   * `editor.isEditable()`).
+   */
+  setDisabledState(isDisabled: boolean): void {
+    this.controller?.editor.setEditable(!isDisabled);
+  }
+
+  private handleBlur(): void {
+    this.onTouched();
   }
 }
