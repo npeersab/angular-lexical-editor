@@ -17,7 +17,7 @@ It mounts a Lexical editor inside an Angular component and provides a clean **si
 ## Installation
 
 ```bash
-npm install @npeersab/lexical-angular lexical @lexical/rich-text @lexical/list @lexical/link @lexical/code @lexical/history @lexical/html @lexical/table
+npm install @npeersab/lexical-angular lexical @lexical/rich-text @lexical/list @lexical/link @lexical/extension @lexical/code @lexical/history @lexical/html @lexical/table
 ```
 
 ### Peer dependencies
@@ -31,6 +31,7 @@ npm install @npeersab/lexical-angular lexical @lexical/rich-text @lexical/list @
 | `@lexical/rich-text` | `^0.54.0` |
 | `@lexical/list`      | `^0.54.0` |
 | `@lexical/link`      | `^0.54.0` |
+| `@lexical/extension` | `^0.54.0` |
 | `@lexical/code`      | `^0.54.0` |
 | `@lexical/history`   | `^0.54.0` |
 | `@lexical/table`     | `^0.54.0` |
@@ -170,6 +171,7 @@ Selection-based and headless-friendly — all re-exported from the package:
 
 - `INSERT_TABLE_COMMAND` (`exec(INSERT_TABLE_COMMAND, {rows: '2', columns: '3'})`), plus `$insertTableRowAtSelection`, `$insertTableColumnAtSelection`, `$deleteTableRowAtSelection`, `$deleteTableColumnAtSelection`, `$mergeCells`, `$unmergeCell` (call inside `controller.update`).
 - `TOGGLE_COLLAPSIBLE_COMMAND` — toggles the collapsible containing the selection (range anchor or node selection).
+- `TOGGLE_LINK_COMMAND` — link editing out of the box: `exec(TOGGLE_LINK_COMMAND, 'https://…')` wraps the selection in a link (object payloads carry extra attributes, e.g. `{url, rel: 'noreferrer'}`), `exec(TOGGLE_LINK_COMMAND, null)` unwraps it. The handler is mounted with the editor (via `@lexical/extension`'s `registerLink`); `$isLinkNode` and `LinkAttributes` are re-exported. Unsafe schemes are stored as given but neutralized on every DOM write/export (`about:blank`), so a pasted or scripted `javascript:` URL never renders. The optional UI package builds its link editor on this command.
 - `activeMarks` gains block-context marks: `table`, `callout`, `collapsible` (alongside `heading`, `quote`, `list`, text formats and `link`).
 
 Node factories (`$createCalloutNode`, `$createCollapsibleContainerNode`,

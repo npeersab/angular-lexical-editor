@@ -57,7 +57,14 @@ import {
   registerRichText,
 } from '@lexical/rich-text';
 import { $isListNode, ListItemNode, ListNode, registerList } from '@lexical/list';
-import { AutoLinkNode, $isLinkNode, LinkNode } from '@lexical/link';
+import {
+  type LinkAttributes,
+  registerLink,
+  AutoLinkNode,
+  $isLinkNode,
+  LinkNode,
+} from '@lexical/link';
+import { namedSignals } from '@lexical/extension';
 import { CodeHighlightNode, CodeNode } from '@lexical/code';
 import { createEmptyHistoryState, registerHistory, type HistoryState } from '@lexical/history';
 import DOMPurify from 'dompurify';
@@ -263,14 +270,28 @@ export class LaEditorController {
       },
     );
 
+    // `registerLink` supplies the link command layer: the TOGGLE_LINK_COMMAND
+    // handler (string / `{url, ...attributes}` / `null` payload shapes) plus
+    // `$linkNodeTransform` (node-structure maintenance: block lifting,
+    // adjacent-link merging, caret restoration). In 0.54 it takes an extension
+    // signal store — `namedSignals` builds one in a line; the store is static
+    // here (no runtime reconfiguration), and the store's paste-URL-wrapping
+    // effect stays dormant because `validateUrl` defaults to undefined. Link
+    // *nodes* were already in DEFAULT_NODES (HTML import/export).
+    // `LinkConfig` is not re-exported from the package index, so the config
+    // shape `registerLink` consumes is mirrored here — a shape change fails
+    // this assignment at compile time.
+    const linkDefaults: {
+      validateUrl: undefined | ((url: string) => boolean);
+      attributes: undefined | LinkAttributes;
+    } = { validateUrl: undefined, attributes: undefined };
+    this.disposers.push(registerLink(this.editor, namedSignals(linkDefaults)));
+
     // `registerRichText` supplies the mutation-command layer (M0 finding #2:
     // without it, intercepted keystrokes dispatch into the void) plus the
     // paste/cut handlers. `registerList` adds the list commands and
     // transforms. History is wired through the primitive with an
     // `onHistoryStateChange` callback feeding the canUndo/canRedo signals.
-    // NOTE: `registerLink` is deliberately not used — in 0.54 it requires an
-    // extension signal store; link *nodes* are registered (import/export),
-    // and the toggle command lands with the M3 UI package.
     this.disposers.push(registerRichText(this.editor));
     this.disposers.push(registerList(this.editor));
     // Structured content (M2): the table command layer (`INSERT_TABLE_COMMAND`,

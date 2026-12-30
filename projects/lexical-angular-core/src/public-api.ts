@@ -34,3 +34,12 @@ export {
   TableRowNode,
   type InsertTableCommandPayload,
 } from '@lexical/table';
+
+// Links (M3): the library registers the link command layer by default
+// (`registerLink` — TOGGLE_LINK_COMMAND handler + node-structure transform),
+// so the command channel is re-exported here on the same single-surface
+// principle as the table utilities. `exec(TOGGLE_LINK_COMMAND, url)` wraps the
+// selection; the `null` payload unwraps it. URL safety is unchanged: the
+// command stores the URL as given, and `LinkNode.sanitizeUrl` neutralizes
+// dangerous schemes on every DOM write/export channel.
+export { $isLinkNode, TOGGLE_LINK_COMMAND, type LinkAttributes } from '@lexical/link';
