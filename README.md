@@ -1,59 +1,34 @@
-# AngularLexicalEditor
+# angular-lexical-editor
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.2.
+A headless, structured-content WYSIWYG editor for Angular, built on [Lexical](https://lexical.dev/). This workspace develops the `@npeersab/lexical-angular` library and its demo app.
 
-## Development server
+## Layout
 
-To start a local development server, run:
-
-```bash
-ng serve
+```
+projects/
+└─ lexical-angular-core/   @npeersab/lexical-angular — the headless editor library
+example/                   demo app (not published)
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+The library package's documentation (API, forms integration, styling, testing) lives in [projects/lexical-angular-core/README.md](projects/lexical-angular-core/README.md). A separate, optional UI package (`@npeersab/lexical-angular-ui`) is planned.
 
-## Code scaffolding
+## Development
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Requires Node 22+. Chrome is used for headless tests (`/usr/bin/google-chrome`; Karma runs `ChromeHeadless`).
 
 ```bash
-ng generate --help
+npm install
+
+# Demo app (binds the library source via tsconfig path mapping)
+npx ng serve angular-lexical-editor
+
+# Tests
+npx ng test lexical-angular-core --no-watch   # library specs
+npx ng test angular-lexical-editor --no-watch # demo specs
+
+# Builds
+npx ng build lexical-angular-core             # → dist/lexical-angular-core
+npx ng build angular-lexical-editor           # → dist/angular-lexical-editor
 ```
 
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+The demo imports `@npeersab/lexical-angular` through the root `tsconfig.json` path mapping, so library changes are picked up by `ng serve` without rebuilding or packing.

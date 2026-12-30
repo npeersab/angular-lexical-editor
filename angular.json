@@ -17,22 +17,22 @@
     "angular-lexical-editor": {
       "projectType": "application",
       "schematics": {},
-      "root": "",
-      "sourceRoot": "src",
+      "root": "example",
+      "sourceRoot": "example/src",
       "prefix": "app",
       "architect": {
         "build": {
           "builder": "@angular/build:application",
           "options": {
-            "browser": "src/main.ts",
-            "tsConfig": "tsconfig.app.json",
+            "browser": "example/src/main.ts",
+            "tsConfig": "example/tsconfig.app.json",
             "assets": [
               {
                 "glob": "**/*",
-                "input": "public"
+                "input": "example/public"
               }
             ],
-            "styles": ["src/styles.css"]
+            "styles": ["example/src/styles.css"]
           },
           "configurations": {
             "production": {
