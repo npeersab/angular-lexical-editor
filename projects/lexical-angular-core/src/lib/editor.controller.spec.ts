@@ -459,17 +459,13 @@ describe('LaEditorController', () => {
 
   it('honors the priority argument of registerCommand', () => {
     // Higher priority consumes first; a declining higher-priority handler
-    // lets the lower-priority one run.
+    // lets the lower-priority one run. The LOW handler is registered FIRST
+    // in both cases: same-priority listeners run in registration order, so
+    // if registerCommand dropped the priority argument the low handler
+    // would consume first and these assertions would fail — the spec pins
+    // the priority, not the registration order.
     const ORDER_COMMAND = createCommand<string>('LA_TEST_ORDER');
     const order: string[] = [];
-    controller.registerCommand(
-      ORDER_COMMAND,
-      () => {
-        order.push('high');
-        return true;
-      },
-      COMMAND_PRIORITY_HIGH,
-    );
     controller.registerCommand(
       ORDER_COMMAND,
       () => {
@@ -477,6 +473,14 @@ describe('LaEditorController', () => {
         return true;
       },
       COMMAND_PRIORITY_LOW,
+    );
+    controller.registerCommand(
+      ORDER_COMMAND,
+      () => {
+        order.push('high');
+        return true;
+      },
+      COMMAND_PRIORITY_HIGH,
     );
 
     expect(controller.exec(ORDER_COMMAND, '')).toBe(true);
@@ -486,18 +490,18 @@ describe('LaEditorController', () => {
     controller.registerCommand(
       DECLINING_COMMAND,
       () => {
-        order.push('high-declined');
-        return false;
-      },
-      COMMAND_PRIORITY_HIGH,
-    );
-    controller.registerCommand(
-      DECLINING_COMMAND,
-      () => {
         order.push('low-ran');
         return true;
       },
       COMMAND_PRIORITY_LOW,
+    );
+    controller.registerCommand(
+      DECLINING_COMMAND,
+      () => {
+        order.push('high-declined');
+        return false;
+      },
+      COMMAND_PRIORITY_HIGH,
     );
 
     expect(controller.exec(DECLINING_COMMAND, '')).toBe(true);

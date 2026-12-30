@@ -185,6 +185,29 @@ describe('ImageNode', () => {
     expect(host.querySelector('[data-lexical-decorator]')!.hasAttribute('src')).toBe(false);
   });
 
+  it('documents the trusted-input posture: raw in the JSON value model, gated on render and re-import', async () => {
+    // Programmatic setters are the consumer's own code (LinkNode posture),
+    // so the JSON value model exports the stored value as-is — the schema
+    // parser only gates the import direction. The security boundary is:
+    // it never renders (DOM-write gate, pinned above), never reaches the
+    // HTML export, and never survives a JSON round-trip (schema gate).
+    controller.update(() => {
+      const root = $getRoot();
+      root.clear();
+      root.append($createImageNode('javascript:alert(1)', 'x'));
+    });
+    await tick();
+
+    expect(controller.html()).not.toContain('javascript:');
+    const exported = controller.json()!.root.children[0]! as { src?: string };
+    expect(exported.src).toBe('javascript:alert(1)');
+
+    controller.editor.setEditorState(controller.editor.parseEditorState(controller.json()!));
+    await tick();
+    const reloaded = controller.json()!.root.children[0]! as { src?: string };
+    expect(reloaded.src).toBe('');
+  });
+
   it('does not pollute the text signal (void node contributes no text)', async () => {
     controller.setHtml('<p>before</p>');
     await tick();

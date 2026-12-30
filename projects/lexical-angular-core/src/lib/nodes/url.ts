@@ -32,7 +32,9 @@
  *   state.
  * - **Programmatic setters**: the consumer's own code writing its own value
  *   is trusted input (same posture as `LinkNode` URLs); the DOM-write gate
- *   still keeps a rejected URL from rendering or exporting.
+ *   keeps a rejected URL from rendering — and from the HTML export — while
+ *   the JSON value model carries the stored value as-is and the schema gate
+ *   normalizes it on any re-import.
  */
 
 // eslint-disable-next-line no-control-regex

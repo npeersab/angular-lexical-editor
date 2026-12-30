@@ -171,9 +171,11 @@ off(); // idempotent disposer; also torn down automatically on destroy
 - **JSON import** (`parseEditorState`/`setEditorState`, and the
   `application/x-lexical-editor` clipboard MIME path): the schemas' parsers
   normalize a rejected URL to the default, so it never enters node state.
-- **Programmatic setters**: trusted input (same posture as `LinkNode` URLs),
-  but `createDOM`/`updateDOM` only write an accepted `src`, so a rejected
-  URL never renders or exports.
+- **Programmatic setters**: trusted input (same posture as `LinkNode` URLs).
+  `createDOM`/`updateDOM` only write an accepted `src`, so a rejected URL
+  never renders and never reaches the HTML export; the JSON value model
+  carries the stored value as-is (the schema parser gates the import
+  direction only), and the schema gate normalizes it on any re-import.
 
 Allowed: `http:`/`https:`, schemeless/relative everywhere; `data:image/*` for
 images only. Never allowed: `data:` in iframes, any other explicit scheme,

@@ -89,6 +89,20 @@ describe('CalloutNode', () => {
     expect(calloutJson.calloutType).toBe('info');
   });
 
+  it('preserves the falsy-but-legitimate kind "0" (no truthiness rewrite)', async () => {
+    // The kind is free-form; "0" is falsy, so a `|| 'info'` fallback would
+    // silently rewrite it. Only null/'' (absent/empty attribute) mean the
+    // default.
+    controller.setHtml('<div data-la-callout="0"><p>x</p></div>');
+    await tick();
+
+    const calloutJson = controller.json()!.root.children[0]! as {
+      calloutType?: string;
+    };
+    expect(calloutJson.calloutType).toBe('0');
+    expect(controller.html()).toContain('data-la-callout="0"');
+  });
+
   it('syncs the rendered attribute when the kind changes', async () => {
     controller.setHtml('<div data-la-callout="info"><p>x</p></div>');
     await tick();
