@@ -1,6 +1,21 @@
 {
   "name": "@npeersab/lexical-angular",
-  "version": "0.0.1",
+  "version": "0.1.0",
+  "description": "Headless, structured-content WYSIWYG editor for Angular, built on Lexical: signals-based controller, ControlValueAccessor with HTML/JSON value channels, and extensible structured nodes.",
+  "keywords": [
+    "Angular",
+    "lexical",
+    "editor",
+    "wysiwyg",
+    "rich-text",
+    "headless"
+  ],
+  "author": "Noor Peersab",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/npeersab/angular-lexical-editor.git"
+  },
   "peerDependencies": {
     "@angular/core": "^22.3.0",
     "@angular/forms": "^22.3.0",
