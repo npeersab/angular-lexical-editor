@@ -93,11 +93,11 @@ Build your own toolbar on the same primitive:
 ### `<la-link-editor>`
 
 A self-contained popover form (URL input, Apply, Remove). Consumers own
-open/close — render it conditionally and listen for `(close)`:
+open/close — render it conditionally and listen for `(dismiss)`:
 
 ```html
 @if (linkOpen()) {
-<la-link-editor [controller]="editor" (close)="linkOpen.set(false)" />
+<la-link-editor [controller]="editor" (dismiss)="linkOpen.set(false)" />
 }
 ```
 

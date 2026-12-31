@@ -76,6 +76,12 @@
             "runner": "karma",
             "browsers": ["ChromeHeadless"]
           }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["example/**/*.ts", "example/**/*.html"]
+          }
         }
       }
     },
@@ -105,6 +111,12 @@
           "options": {
             "tsConfig": "projects/lexical-angular-core/tsconfig.spec.json",
             "browsers": "ChromeHeadless"
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["projects/lexical-angular-core/src/**/*.ts"]
           }
         }
       }
@@ -141,6 +153,12 @@
           "options": {
             "tsConfig": "projects/lexical-angular-ui/tsconfig.spec.json",
             "browsers": "ChromeHeadless"
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["projects/lexical-angular-ui/src/**/*.ts"]
           }
         }
       }

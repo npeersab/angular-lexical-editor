@@ -6,7 +6,6 @@ const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0
 
 describe('LaBubbleMenuComponent', () => {
   let fixture: ComponentFixture<LaBubbleMenuComponent>;
-  let component: LaBubbleMenuComponent;
   let host: HTMLElement;
   let scroller: HTMLElement;
   let outside: HTMLElement;
@@ -17,7 +16,6 @@ describe('LaBubbleMenuComponent', () => {
       imports: [LaBubbleMenuComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(LaBubbleMenuComponent);
-    component = fixture.componentInstance;
     host = document.createElement('div');
     // The real `<la-editor>` root is contenteditable (its template provides
     // the attribute; Lexical's `setRootElement` only styles the element).

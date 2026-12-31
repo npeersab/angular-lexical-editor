@@ -21,7 +21,7 @@ import {
  * The link editor: a self-contained popover form (URL input, Apply, Remove).
  *
  * Consumers own open/close — render it conditionally and listen for
- * {@link close} (the default toolbar and the bubble menu each wrap it that
+ * {@link dismiss} (the default toolbar and the bubble menu each wrap it that
  * way). On creation it prefills from the selection's current link; Apply
  * dispatches `TOGGLE_LINK_COMMAND` with {@link formatUrl}'d input (bare
  * domain → `https://`, email → `mailto:`), Remove dispatches the `null`
@@ -46,7 +46,7 @@ import {
         [value]="url()"
         (input)="url.set($any($event.target).value)"
         (keydown.enter)="apply()"
-        (keydown.escape)="close.emit()"
+        (keydown.escape)="dismiss.emit()"
       />
       <button
         type="button"
@@ -63,7 +63,7 @@ import {
         type="button"
         class="la-link-editor__button la-link-editor__button--close"
         aria-label="Close link editor"
-        (click)="close.emit()"
+        (click)="dismiss.emit()"
       >
         ✕
       </button>
@@ -123,8 +123,12 @@ import {
 })
 export class LaLinkEditorComponent implements OnInit {
   readonly controller = input<LaEditorController | undefined>(undefined);
-  /** Emitted when the consumer should close the popover (after apply/remove or Escape). */
-  readonly close = output<void>();
+  /**
+   * Emitted when the consumer should close the popover (after apply/remove or
+   * Escape). Named `dismiss`, not `close`, so the binding cannot be confused
+   * with the native `close` DOM event (`@angular-eslint/no-output-native`).
+   */
+  readonly dismiss = output<void>();
 
   private readonly urlInput = viewChild.required<ElementRef<HTMLInputElement>>('urlInput');
 
@@ -171,11 +175,11 @@ export class LaLinkEditorComponent implements OnInit {
       return;
     }
     controller.exec(TOGGLE_LINK_COMMAND, formatUrl(url));
-    this.close.emit();
+    this.dismiss.emit();
   }
 
   protected remove(): void {
     this.controller()?.exec(TOGGLE_LINK_COMMAND, null);
-    this.close.emit();
+    this.dismiss.emit();
   }
 }

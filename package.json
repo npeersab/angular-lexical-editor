@@ -3,10 +3,13 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
-    "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "start": "ng serve angular-lexical-editor",
+    "build": "ng build lexical-angular-core && ng build lexical-angular-ui && ng build angular-lexical-editor",
+    "watch": "ng build angular-lexical-editor --watch --configuration development",
+    "test": "ng test",
+    "test:all": "ng test lexical-angular-core --no-watch && ng test lexical-angular-ui --no-watch && ng test angular-lexical-editor --no-watch",
+    "lint": "ng lint",
+    "lint:fix": "ng lint --fix"
   },
   "private": true,
   "packageManager": "npm@10.9.8",
@@ -32,10 +35,14 @@
     "tslib": "^2.3.0"
   },
   "devDependencies": {
+    "@angular-eslint/builder": "~22.8.0",
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.0",
+    "@eslint/js": "~10.0.1",
     "@types/jasmine": "~6.0.0",
+    "angular-eslint": "~22.8.0",
+    "eslint": "~10.17.0",
     "istanbul-lib-instrument": "^6.0.3",
     "jasmine-core": "~6.3.0",
     "karma": "~6.4.0",
@@ -44,6 +51,7 @@
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.3.0",
     "prettier": "^3.8.1",
-    "typescript": "~6.0.2"
+    "typescript": "~6.0.2",
+    "typescript-eslint": "~8.76.0"
   }
 }

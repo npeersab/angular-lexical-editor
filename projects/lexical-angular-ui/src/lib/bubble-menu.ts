@@ -108,7 +108,7 @@ import { handleToolbarFocusin, handleToolbarKeydown, syncToolbarTabStops } from 
         >
         @if (linkOpen()) {
           <div class="la-bubble-menu__link">
-            <la-link-editor [controller]="controller()" (close)="closeLinkEditor()" />
+            <la-link-editor [controller]="controller()" (dismiss)="closeLinkEditor()" />
           </div>
         }
       </div>

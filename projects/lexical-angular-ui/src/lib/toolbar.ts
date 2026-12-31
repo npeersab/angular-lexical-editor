@@ -194,7 +194,7 @@ import { handleToolbarFocusin, handleToolbarKeydown, syncToolbarTabStops } from 
 
     @if (linkOpen()) {
       <div class="la-toolbar__link-popover">
-        <la-link-editor [controller]="controller()" (close)="onLinkEditorClose()" />
+        <la-link-editor [controller]="controller()" (dismiss)="onLinkEditorClose()" />
       </div>
     }
   `,

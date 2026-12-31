@@ -51,7 +51,6 @@ async function selectWholeText(controller: LaEditorController, index = 0): Promi
 
 describe('LaToolbarButtonComponent', () => {
   let fixture: ComponentFixture<LaToolbarButtonComponent>;
-  let component: LaToolbarButtonComponent;
   let host: HTMLElement;
   let controller: LaEditorController;
 
@@ -60,7 +59,6 @@ describe('LaToolbarButtonComponent', () => {
       imports: [LaToolbarButtonComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(LaToolbarButtonComponent);
-    component = fixture.componentInstance;
     host = document.createElement('div');
     document.body.appendChild(host);
     controller = new LaEditorController({ historyDelay: 0 });

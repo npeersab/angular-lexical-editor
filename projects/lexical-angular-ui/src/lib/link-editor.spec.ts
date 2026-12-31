@@ -95,11 +95,11 @@ describe('LaLinkEditorComponent', () => {
     return found as HTMLButtonElement;
   }
 
-  it('applies the URL as a link and emits close', async () => {
+  it('applies the URL as a link and emits dismiss', async () => {
     await selectWholeText(controller);
     createEditor();
-    const closeSpy = jasmine.createSpy('close');
-    component.close.subscribe(closeSpy);
+    const closeSpy = jasmine.createSpy('dismiss');
+    component.dismiss.subscribe(closeSpy);
 
     component.url.set('https://example.com');
     fixture.detectChanges();
@@ -134,15 +134,15 @@ describe('LaLinkEditorComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Remove');
   });
 
-  it('remove unwraps the link and emits close', async () => {
+  it('remove unwraps the link and emits dismiss', async () => {
     await selectWholeText(controller);
     controller.exec(TOGGLE_LINK_COMMAND, 'https://example.com');
     await tick();
     await selectWholeText(controller);
 
     createEditor();
-    const closeSpy = jasmine.createSpy('close');
-    component.close.subscribe(closeSpy);
+    const closeSpy = jasmine.createSpy('dismiss');
+    component.dismiss.subscribe(closeSpy);
 
     const buttons = Array.from(
       fixture.nativeElement.querySelectorAll('button'),
@@ -161,10 +161,10 @@ describe('LaLinkEditorComponent', () => {
     expect(applyButton().disabled).toBe(true);
   });
 
-  it('escape emits close', () => {
+  it('escape emits dismiss', () => {
     createEditor();
-    const closeSpy = jasmine.createSpy('close');
-    component.close.subscribe(closeSpy);
+    const closeSpy = jasmine.createSpy('dismiss');
+    component.dismiss.subscribe(closeSpy);
 
     input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(closeSpy).toHaveBeenCalledTimes(1);

@@ -55,6 +55,7 @@ export function isSafeResourceUrl(url: string, allowDataImage: boolean): boolean
   }
   // Browsers strip leading/trailing C0-control-or-space from URLs; mirror
   // that before scheme detection so ' javascript:x' cannot slip through.
+  // eslint-disable-next-line no-control-regex
   const trimmed = url.replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '');
   if (trimmed === '') {
     // An empty src is useless and can resolve against the document base
