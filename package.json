@@ -12,6 +12,7 @@
     "lint:fix": "ng lint --fix"
   },
   "private": true,
+  "homepage": "https://npeersab.github.io/angular-lexical-editor/",
   "packageManager": "npm@10.9.8",
   "dependencies": {
     "@angular/common": "^22.3.0",

@@ -1,0 +1,60 @@
+# Deploys the demo app (example/) to GitHub Pages on every push to main.
+#
+# Mechanism: GitHub's recommended Actions-based deployment (upload-pages-artifact
+# + deploy-pages) with the Pages source set to "GitHub Actions" — no gh-pages
+# branch, and the demo is always in sync with main. The production build's base
+# href (/angular-lexical-editor/) is set in angular.json, so the artifact under
+# dist/angular-lexical-editor/browser is Pages-ready as built.
+
+name: Deploy demo to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Allow one concurrent deployment, skipping runs queued between the run
+# in-progress and the latest queued. Do NOT cancel in-progress runs, so a
+# production deployment is allowed to complete.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build demo (production)
+        run: npx ng build angular-lexical-editor
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/angular-lexical-editor/browser
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
