@@ -11,8 +11,12 @@
     "@npeersab/lexical-angular": "^0.0.1",
     "lexical": "^0.54.0"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
-    ".": "./src/public-api.ts"
+    ".": "./src/public-api.ts",
+    "./styles/light.css": "./styles/light.css",
+    "./styles/dark.css": "./styles/dark.css"
   }
 }

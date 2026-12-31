@@ -131,6 +131,29 @@ pattern.
 
 ## Theming
 
+### Prebuilt themes
+
+The package ships light and dark themes as plain CSS files that set the
+`--la-ui-*` custom properties. Pick one and add it to your app's global
+`styles` (angular.json):
+
+```json
+"styles": ["node_modules/@npeersab/lexical-angular-ui/styles/dark.css"]
+```
+
+…or import it once in your entry point (`sideEffects` preserves the CSS):
+
+```ts
+import '@npeersab/lexical-angular-ui/styles/dark.css';
+```
+
+Both files target the same `:root` properties, so importing both makes the
+later one win. For an automatic light/dark switch, import `dark.css` inside
+your own `prefers-color-scheme: dark` media query, or copy its block under a
+`[data-theme='dark']` selector.
+
+### Custom tuning
+
 Component styles ship with the package; tune them with CSS variables (all
 have fallbacks, so no setup is required):
 

@@ -118,7 +118,14 @@
         "build": {
           "builder": "@angular/build:library",
           "options": {
-            "tsConfig": "projects/lexical-angular-ui/tsconfig.lib.json"
+            "tsConfig": "projects/lexical-angular-ui/tsconfig.lib.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "projects/lexical-angular-ui/styles",
+                "output": "styles"
+              }
+            ]
           },
           "configurations": {
             "production": {},

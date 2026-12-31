@@ -1,0 +1,28 @@
+/**
+ * Light theme for @npeersab/lexical-angular-ui.
+ *
+ * Sets the `--la-ui-*` custom properties the packaged components read (every
+ * component style has these as `var()` fallbacks, so this file reproduces the
+ * default look exactly — importing it is safe alongside the component styles).
+ *
+ * Use it by adding the file to your app's global `styles` (angular.json):
+ *
+ *   "styles": [
+ *     "node_modules/@npeersab/lexical-angular-ui/styles/light.css"
+ *   ]
+ *
+ * …or by importing it once in your entry point. Pick ONE theme; importing both
+ * makes the later one win (they target the same `:root` properties).
+ */
+
+:root {
+  --la-ui-bg: #ffffff;
+  --la-ui-fg: #1f2328;
+  --la-ui-border: #d0d7de;
+  --la-ui-hover-bg: rgba(31, 35, 40, 0.08);
+  --la-ui-active-bg: rgba(76, 139, 245, 0.18);
+  --la-ui-active-fg: #0a3069;
+  --la-ui-primary: #4c8bf5;
+  --la-ui-primary-hover: #3a76d4;
+  --la-ui-focus: #4c8bf5;
+}

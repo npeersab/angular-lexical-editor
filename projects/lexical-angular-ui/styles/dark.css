@@ -1,0 +1,25 @@
+/**
+ * Dark theme for @npeersab/lexical-angular-ui.
+ *
+ * Sets the same `--la-ui-*` custom properties as `light.css` (see that file
+ * for the consumption options and the "pick one theme" rule). Dark values are
+ * derived from the GitHub dark palette; the primary/focus blues are kept so
+ * the brand accent stays consistent across themes.
+ *
+ * For an automatic light/dark switch, import this file inside a
+ * `prefers-color-scheme` media query of your own, or scope the properties to a
+ * `[data-theme='dark']` attribute by copying the block — the components read
+ * whatever value the cascade resolves at the element.
+ */
+
+:root {
+  --la-ui-bg: #161b22;
+  --la-ui-fg: #e6edf3;
+  --la-ui-border: #30363d;
+  --la-ui-hover-bg: rgba(175, 184, 193, 0.1);
+  --la-ui-active-bg: rgba(56, 139, 253, 0.15);
+  --la-ui-active-fg: #79c0ff;
+  --la-ui-primary: #4c8bf5;
+  --la-ui-primary-hover: #3a76d4;
+  --la-ui-focus: #4c8bf5;
+}
