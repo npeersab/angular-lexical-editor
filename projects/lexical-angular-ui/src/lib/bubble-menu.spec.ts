@@ -8,6 +8,7 @@ describe('LaBubbleMenuComponent', () => {
   let fixture: ComponentFixture<LaBubbleMenuComponent>;
   let component: LaBubbleMenuComponent;
   let host: HTMLElement;
+  let scroller: HTMLElement;
   let outside: HTMLElement;
   let controller: LaEditorController;
 
@@ -18,7 +19,15 @@ describe('LaBubbleMenuComponent', () => {
     fixture = TestBed.createComponent(LaBubbleMenuComponent);
     component = fixture.componentInstance;
     host = document.createElement('div');
-    document.body.appendChild(host);
+    // The editor sits inside a short scrollable box so the reposition spec
+    // can move the selection's rect with a real scroll. With the one-paragraph
+    // default content the box never overflows, so the other specs are
+    // unaffected.
+    scroller = document.createElement('div');
+    scroller.style.height = '60px';
+    scroller.style.overflowY = 'auto';
+    scroller.appendChild(host);
+    document.body.appendChild(scroller);
     outside = document.createElement('div');
     outside.innerHTML = '<p>outside text</p>';
     document.body.appendChild(outside);
@@ -35,7 +44,7 @@ describe('LaBubbleMenuComponent', () => {
 
   afterEach(() => {
     controller.destroy();
-    host.remove();
+    scroller.remove();
     outside.remove();
     fixture.destroy();
   });
@@ -221,5 +230,144 @@ describe('LaBubbleMenuComponent', () => {
     fixture.detectChanges();
 
     expect(controller.activeMarks().has('bold')).toBe(true);
+  });
+
+  it('repositions on scroll and resize', async () => {
+    // Tall content so the 60px scroller actually overflows and scrolling
+    // moves the selection's rect for real.
+    controller.setHtml(
+      Array.from({ length: 12 }, (_, index) => `<p>paragraph ${index}</p>`).join(''),
+    );
+    const range = selectEditorText();
+    await selectionPass();
+    fixture.detectChanges();
+
+    const menu = fixture.nativeElement.querySelector('.la-bubble-menu');
+    expect(menu).not.toBeNull();
+    const top1 = parseFloat((menu as HTMLElement).style.top);
+    expect(top1).toBeCloseTo(range.getBoundingClientRect().top, 0);
+
+    // Scroll: the rect moves; the scroll listener (window, capture) must
+    // re-resolve the position to the new rect. The dispatch guarantees
+    // delivery — a real programmatic scroll also fires the event, and the
+    // duplicate sync is a no-op (signals skip equal values).
+    scroller.scrollTop = 40;
+    scroller.dispatchEvent(new Event('scroll'));
+    await tick();
+    fixture.detectChanges();
+
+    const top2 = parseFloat(menu!.style.top);
+    expect(top2).toBeCloseTo(range.getBoundingClientRect().top, 0);
+    expect(top2).toBeLessThan(top1);
+
+    // Resize: move the rect again, but only fire `resize` — synchronously,
+    // before the queued scroll event can land — so the reposition can only
+    // have come from the resize listener.
+    scroller.scrollTop = 80;
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+
+    const top3 = parseFloat(menu!.style.top);
+    expect(top3).toBeCloseTo(range.getBoundingClientRect().top, 0);
+    expect(top3).toBeLessThan(top2);
+  });
+
+  it('registers and tears down all four listeners with the controller', async () => {
+    // Detach the harness controller first: the effect's cleanup removes the
+    // listeners registered in beforeEach (unspied — fine), and the spies
+    // below capture exactly the registrations this spec drives.
+    fixture.componentRef.setInput('controller', undefined);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const winAdd = spyOn(window, 'addEventListener').and.callThrough();
+    const winRemove = spyOn(window, 'removeEventListener').and.callThrough();
+    const docAdd = spyOn(document, 'addEventListener').and.callThrough();
+    const docRemove = spyOn(document, 'removeEventListener').and.callThrough();
+
+    // Wrap the update-listener registration so the off-functions the effect
+    // captures are observable: the real registration still runs, and the
+    // effect stores the wrapper (which calls through to it).
+    const realRegister = controller.editor.registerUpdateListener.bind(controller.editor);
+    const offUpdates: jasmine.Spy[] = [];
+    const registerSpy = spyOn(controller.editor, 'registerUpdateListener').and.callFake(
+      (listener: Parameters<LaEditorController['editor']['registerUpdateListener']>[0]) => {
+        const off = realRegister(listener);
+        const wrapper = jasmine.createSpy('offUpdate', off);
+        offUpdates.push(wrapper);
+        return wrapper;
+      },
+    );
+
+    /** The captured `sync` references, one per listener type. */
+    const captured = (): {
+      scroll: EventListener;
+      resize: EventListener;
+      selectionchange: EventListener;
+    } => {
+      const scroll = winAdd.calls
+        .allArgs()
+        .find(
+          ([type, , opts]) =>
+            type === 'scroll' && (opts as AddEventListenerOptions | undefined)?.capture === true,
+        );
+      const resize = winAdd.calls
+        .allArgs()
+        .find(
+          ([type, , opts]) =>
+            type === 'resize' && (opts as AddEventListenerOptions | undefined)?.passive === true,
+        );
+      const selectionchange = docAdd.calls.allArgs().find(([type]) => type === 'selectionchange');
+      expect(scroll).toBeTruthy();
+      expect(resize).toBeTruthy();
+      expect(selectionchange).toBeTruthy();
+      return {
+        scroll: scroll![1] as EventListener,
+        resize: resize![1] as EventListener,
+        selectionchange: selectionchange![1] as EventListener,
+      };
+    };
+
+    const settle = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    // --- Registration -------------------------------------------------------
+    fixture.componentRef.setInput('controller', controller);
+    await settle();
+
+    const refs = captured();
+    expect(registerSpy).toHaveBeenCalledTimes(1);
+    expect(offUpdates.length).toBe(1);
+
+    // --- Controller swap: cleanup runs, nothing re-registers ----------------
+    fixture.componentRef.setInput('controller', undefined);
+    await settle();
+
+    expect(winRemove).toHaveBeenCalledWith('scroll', refs.scroll, { capture: true });
+    expect(winRemove).toHaveBeenCalledWith('resize', refs.resize);
+    expect(docRemove).toHaveBeenCalledWith('selectionchange', refs.selectionchange);
+    expect(offUpdates[0]).toHaveBeenCalledTimes(1);
+    // The undefined controller registers nothing.
+    expect(winAdd.calls.allArgs().filter(([type]) => type === 'scroll').length).toBe(1);
+
+    // --- Swap back: the same handler re-registers ---------------------------
+    fixture.componentRef.setInput('controller', controller);
+    await settle();
+
+    expect(winAdd.calls.allArgs().filter(([type]) => type === 'scroll').length).toBe(2);
+    expect(registerSpy).toHaveBeenCalledTimes(2);
+    expect(offUpdates.length).toBe(2);
+
+    // --- Destroy: the effect's cleanup runs with the component -------------
+    fixture.destroy();
+
+    expect(winRemove).toHaveBeenCalledWith('scroll', refs.scroll, { capture: true });
+    expect(winRemove).toHaveBeenCalledWith('resize', refs.resize);
+    expect(docRemove).toHaveBeenCalledWith('selectionchange', refs.selectionchange);
+    expect(offUpdates[1]).toHaveBeenCalledTimes(1);
   });
 });

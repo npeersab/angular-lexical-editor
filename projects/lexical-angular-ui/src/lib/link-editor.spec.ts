@@ -57,13 +57,27 @@ describe('LaLinkEditorComponent', () => {
   afterEach(() => {
     controller.destroy();
     host.remove();
+    // The autofocus specs attach the fixture root to the document; remove()
+    // is a no-op for the detached ones.
+    fixture.nativeElement.remove();
     fixture.destroy();
   });
 
-  /** (Re)create the component — consumers render it conditionally, so each open is a fresh instance. */
-  function createEditor(): LaLinkEditorComponent {
+  /**
+   * (Re)create the component — consumers render it conditionally, so each
+   * open is a fresh instance.
+   *
+   * `attach` puts the fixture root in the document BEFORE the first render:
+   * `focus()` is a no-op on a detached element, and the autofocus render
+   * hook runs with the first render — a popover only autofocuses when it is
+   * actually on screen, exactly as in a real app.
+   */
+  function createEditor(attach = false): LaLinkEditorComponent {
     fixture = TestBed.createComponent(LaLinkEditorComponent);
     component = fixture.componentInstance;
+    if (attach) {
+      document.body.appendChild(fixture.nativeElement);
+    }
     fixture.componentRef.setInput('controller', controller);
     fixture.detectChanges();
     return component;
@@ -166,5 +180,34 @@ describe('LaLinkEditorComponent', () => {
     await tick();
 
     expect(controller.html()).toContain('href="https://example.com"');
+  });
+
+  it('focuses the URL input when it opens', async () => {
+    await selectWholeText(controller);
+    createEditor(true);
+    // The autofocus rides `afterNextRender` (the function API the class
+    // hooks do not replace in zoneless): flush the scheduler so the render
+    // hook runs.
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(input());
+  });
+
+  it('selects the prefilled URL when it opens', async () => {
+    await selectWholeText(controller);
+    controller.exec(TOGGLE_LINK_COMMAND, 'https://example.com');
+    await tick();
+
+    createEditor(true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const inputEl = input();
+    expect(inputEl.value).toBe('https://example.com');
+    expect(document.activeElement).toBe(inputEl);
+    // The autofocus also selects the content, so typing replaces the URL.
+    expect(inputEl.selectionStart).toBe(0);
+    expect(inputEl.selectionEnd).toBe(inputEl.value.length);
   });
 });
