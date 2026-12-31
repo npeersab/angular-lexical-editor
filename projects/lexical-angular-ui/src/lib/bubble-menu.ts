@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FORMAT_TEXT_COMMAND } from 'lexical';
 import { type LaEditorController } from '@npeersab/lexical-angular';
 import { LaLinkEditorComponent } from './link-editor';
@@ -94,7 +101,7 @@ import { LaToolbarButtonComponent } from './toolbar-button';
         >
         @if (linkOpen()) {
           <div class="la-bubble-menu__link">
-            <la-link-editor [controller]="controller()" (close)="linkOpen.set(false)" />
+            <la-link-editor [controller]="controller()" (close)="closeLinkEditor()" />
           </div>
         }
       </div>
@@ -133,7 +140,25 @@ export class LaBubbleMenuComponent {
   private readonly position = signal({ left: 0, top: 0 });
   private readonly linkOpen = signal(false);
 
-  protected readonly toggleLinkEditor = (): void => this.linkOpen.update((open) => !open);
+  protected readonly toggleLinkEditor = (): void => this.setLinkOpen(!this.linkOpen());
+
+  protected readonly closeLinkEditor = (): void => this.setLinkOpen(false);
+
+  /**
+   * Open or close the link popover. On close, re-resolve visibility
+   * immediately: while the popover was open its input held the DOM
+   * selection/focus (autofocus; its buttons do not preventDefault mousedown)
+   * and the freeze guard suspended visibility updates — and nothing else
+   * re-runs `sync()` when `linkOpen` flips back to false (the effect tracks
+   * the controller alone), so the menu would otherwise linger against a
+   * stale selection until the next scroll/resize/selectionchange/commit.
+   */
+  private readonly setLinkOpen = (open: boolean): void => {
+    this.linkOpen.set(open);
+    if (!open) {
+      this.sync();
+    }
+  };
 
   constructor() {
     effect((onCleanup) => {
@@ -151,7 +176,13 @@ export class LaBubbleMenuComponent {
       document.addEventListener('selectionchange', this.sync);
       const offUpdate = controller.editor.registerUpdateListener(this.sync);
       // The selection may already be live when the controller arrives.
-      this.sync();
+      // `untracked`: sync reads `linkOpen`/`position` for its decision —
+      // those reads must NOT become effect dependencies. The effect's
+      // lifecycle is bound to the controller alone; tracked, every popover
+      // toggle and every selection-driven position change would tear down
+      // and re-register all four listeners mid-flight. Close-driven
+      // re-resolution is explicit instead (see `closeLinkEditor`).
+      untracked(() => this.sync());
       onCleanup(() => {
         offUpdate();
         window.removeEventListener('scroll', this.sync, { capture: true });

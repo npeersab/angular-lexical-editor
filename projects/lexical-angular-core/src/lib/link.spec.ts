@@ -83,6 +83,9 @@ describe('links: the TOGGLE_LINK_COMMAND layer', () => {
     await selectWholeText(controller);
     controller.exec(TOGGLE_LINK_COMMAND, 'https://example.com');
     await tick();
+    // The link must exist before unwrapping: without the command layer the
+    // absence assertions below would pass vacuously (review nit).
+    expect(controller.html()).toContain('href="https://example.com"');
 
     await selectWholeText(controller);
     controller.exec(TOGGLE_LINK_COMMAND, null);
@@ -105,12 +108,19 @@ describe('links: the TOGGLE_LINK_COMMAND layer', () => {
 
   it('neutralizes dangerous schemes on export (sanitizeUrl gate)', async () => {
     await selectWholeText(controller);
-    controller.exec(TOGGLE_LINK_COMMAND, 'javascript:alert(1)');
+    // The command layer must exist — asserting absence alone would pass
+    // vacuously without it (review nit).
+    const handled = controller.exec(TOGGLE_LINK_COMMAND, 'javascript:alert(1)');
+    expect(handled).toBe(true);
     await tick();
 
     // The command stores the URL as given (trusted-input posture), but every
-    // output channel is gated: LinkNode.sanitizeUrl rewrites unsafe schemes.
-    expect(controller.html()).not.toContain('javascript:');
+    // output channel is gated: LinkNode.sanitizeUrl rewrites unsafe schemes
+    // (fail-secure) — the link exists, its href is neutralized.
+    const html = controller.html();
+    expect(html).toContain('<a ');
+    expect(html).toContain('about:blank');
+    expect(html).not.toContain('javascript:');
   });
 
   it('wraps inline children per paragraph when the selection spans blocks', async () => {

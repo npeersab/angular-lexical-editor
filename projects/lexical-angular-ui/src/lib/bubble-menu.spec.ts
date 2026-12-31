@@ -164,6 +164,10 @@ describe('LaBubbleMenuComponent', () => {
     closeButton.click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('la-link-editor')).toBeNull();
+    // The close re-resolves immediately (the DOM selection is outside the
+    // editor at this point) — no stale menu left between the close and the
+    // next DOM event.
+    expect(menu()).toBeNull();
 
     selectEditorText();
     await selectionPass();
@@ -173,6 +177,35 @@ describe('LaBubbleMenuComponent', () => {
     selectOutsideText();
     await selectionPass();
     fixture.detectChanges();
+    expect(menu()).toBeNull();
+  });
+
+  it('re-resolves when the link button itself closes the popover', async () => {
+    selectEditorText();
+    await selectionPass();
+    fixture.detectChanges();
+    expect(menu()).not.toBeNull();
+
+    const linkButton = fixture.nativeElement.querySelector(
+      'button[aria-label="Link"]',
+    ) as HTMLButtonElement;
+
+    // Open the popover (autofocus moves the DOM selection into its input).
+    linkButton.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('la-link-editor')).not.toBeNull();
+
+    // Freeze: the selection leaves the editor while the popover is open.
+    selectOutsideText();
+    await selectionPass();
+    fixture.detectChanges();
+    expect(menu()).not.toBeNull();
+
+    // Close via the link button itself (not the ✕): the menu must
+    // re-resolve at the moment of close — the selection is outside.
+    linkButton.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('la-link-editor')).toBeNull();
     expect(menu()).toBeNull();
   });
 
