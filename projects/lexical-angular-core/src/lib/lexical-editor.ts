@@ -10,8 +10,10 @@ import {
   OnDestroy,
   OnInit,
   Output,
+  PLATFORM_ID,
   ViewChild,
 } from '@angular/core';
+import { isPlatformServer } from '@angular/common';
 import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms';
 import { LaEditorController, type LaEditorConfig } from './editor.controller';
 
@@ -23,6 +25,10 @@ import { LaEditorController, type LaEditorConfig } from './editor.controller';
  *   host outside `NgZone` (the `NgZone` injection is optional, so the
  *   component also works in zoneless apps — the configuration verified by
  *   this repo's tests).
+ * - SSR-safe: on the server the editor is **not** mounted (Lexical needs a
+ *   real DOM). The editable surface renders empty, and values written through
+ *   `writeValue`/`setDisabledState` buffer until the client mounts after
+ *   hydration — see the README's SSR section.
  * - Implements `ControlValueAccessor`: HTML in via `writeValue` (sanitized),
  *   HTML out via `onChange` on genuine content edits only — programmatic
  *   imports and seeding never echo back into the forms layer.
@@ -92,7 +98,11 @@ export class LexicalEditorComponent implements OnInit, OnDestroy, ControlValueAc
   @Output()
   readonly ready = new EventEmitter<LaEditorController>();
 
-  /** The controller. Available after `ngOnInit`, cleared on destroy. */
+  /**
+   * The controller. Available after `ngOnInit` on the client, cleared on
+   * destroy. On the server `ngOnInit` skips mounting (see the SSR note above),
+   * so this stays `undefined` there.
+   */
   controller: LaEditorController | undefined;
 
   /**
@@ -103,6 +113,9 @@ export class LexicalEditorComponent implements OnInit, OnDestroy, ControlValueAc
    * drive change detection.
    */
   private readonly zone = inject(NgZone, { optional: true });
+
+  /** Distinguishes the server (SSR) platform from the client, for the mount guard below. */
+  private readonly platformId = inject(PLATFORM_ID);
 
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
@@ -125,6 +138,14 @@ export class LexicalEditorComponent implements OnInit, OnDestroy, ControlValueAc
   private pendingDisabled: boolean | undefined;
 
   ngOnInit(): void {
+    // SSR: Lexical needs a real DOM, so skip mounting entirely on the server.
+    // The editable surface renders empty; `writeValue`/`setDisabledState` calls
+    // buffer (`pendingValue`/`pendingDisabled`) and apply when the client mounts
+    // after hydration. `(ready)` does not fire on the server.
+    if (isPlatformServer(this.platformId)) {
+      return;
+    }
+
     const controller = new LaEditorController(this.config);
     controller.onUpdate = ({ html }) => this.onChange(html);
 

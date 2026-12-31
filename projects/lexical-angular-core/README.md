@@ -24,6 +24,7 @@ npm install @npeersab/lexical-angular lexical @lexical/rich-text @lexical/list @
 
 | Peer dependency      | Version   |
 | -------------------- | --------- |
+| `@angular/common`    | `^22.3.0` |
 | `@angular/core`      | `^22.3.0` |
 | `@angular/forms`     | `^22.3.0` |
 | `lexical`            | `^0.54.0` |
@@ -114,6 +115,26 @@ it an accessible name with `[ariaLabel]`:
 ```html
 <la-editor [ariaLabel]="'Article body'" />
 ```
+
+### SSR (server-side rendering)
+
+Lexical needs a real DOM, so the editor does **not** mount on the server. On the
+server `<la-editor>` renders its editable surface empty and stays inert:
+
+- Values written through the forms layer (`writeValue`) and `setDisabledState`
+  calls buffer instead of touching the DOM. On the client the component mounts
+  and the forms layer re-applies the bound value, so the editor receives the
+  content — nothing is lost across the boundary.
+- `(ready)` does not fire on the server and the `controller` property is
+  `undefined` there.
+- A headless `LaEditorController` can still be constructed on the server, but
+  `setHtml()` throws a descriptive error without a DOM (`DOMParser` is
+  unavailable) — don't import content server-side.
+
+On the client the editor mounts during the initial render / hydration pass and
+becomes interactive as usual. The server-rendered HTML therefore does not
+include the editor's content — the same trade-off every DOM-driven editor makes
+under SSR. `scripts/ssr-smoke.mjs` pins the no-DOM posture (see Testing).
 
 ## Structured content
 
@@ -240,6 +261,14 @@ Unit tests run with **Karma** in headless Chrome (this project does **not** use 
 
 ```bash
 ng test lexical-angular-core
+```
+
+The SSR hygiene smoke check (`scripts/ssr-smoke.mjs`) verifies the library fails
+_actionably_ in a bare-Node (no-DOM) context — the path the Karma suites (which
+all run in a browser) never exercise. Run it after building:
+
+```bash
+ng build lexical-angular-core && node scripts/ssr-smoke.mjs
 ```
 
 ## Publishing

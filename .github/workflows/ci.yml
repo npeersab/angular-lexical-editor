@@ -34,3 +34,6 @@ jobs:
 
       - name: Build all projects
         run: npm run build
+
+      - name: SSR smoke check (bare-Node posture)
+        run: node scripts/ssr-smoke.mjs

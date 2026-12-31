@@ -17,6 +17,7 @@
     "url": "git+https://github.com/npeersab/angular-lexical-editor.git"
   },
   "peerDependencies": {
+    "@angular/common": "^22.3.0",
     "@angular/core": "^22.3.0",
     "@angular/forms": "^22.3.0",
     "@lexical/code": "^0.54.0",

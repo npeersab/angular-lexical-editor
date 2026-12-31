@@ -403,6 +403,21 @@ export class LaEditorController {
    * is re-based on the imported document afterwards.
    */
   setHtml(html: string): void {
+    // SSR / no-DOM guard. `DOMParser` is the capability this method fundamentally
+    // needs (parse HTML → DOM nodes for `$generateNodesFromDOM`), and it is the
+    // first thing that is absent in a bare-Node server context — where
+    // `DOMPurify.sanitize` is also not a function. Fail loudly and actionably
+    // instead of with a cryptic `TypeError`/`ReferenceError`. `<la-editor>` never
+    // hits this on the server (it buffers pre-mount values); a standalone
+    // controller calling `setHtml` off-DOM gets this message.
+    if (typeof DOMParser === 'undefined') {
+      throw new Error(
+        '[@npeersab/lexical-angular] setHtml() requires a DOM environment ' +
+          '(`DOMParser` is unavailable), so HTML cannot be sanitized and imported. ' +
+          'This usually means the call is running on the server. <la-editor> buffers ' +
+          'values written before mount instead — see the SSR section of the README.',
+      );
+    }
     this.flushPendingUpdates();
     const clean = DOMPurify.sanitize(html, { ADD_TAGS: ['iframe'] });
     const dom = new DOMParser().parseFromString(clean, 'text/html');
