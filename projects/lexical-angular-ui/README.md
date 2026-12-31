@@ -16,8 +16,8 @@ its own beyond presentation. That means:
   core (see the core README's _Controller + toolbar signals_);
 - these components carry the accessibility basics (`role="toolbar"`,
   `type="button"`, `aria-pressed`/`aria-label`) plus WAI-ARIA APG toolbar
-  keyboard navigation (see _Keyboard navigation_ below) — prebuilt themes
-  are planned for the next milestone.
+  keyboard navigation (see _Keyboard navigation_ below) and prebuilt light/dark
+  themes (see _Theming_ below).
 
 ## Installation
 
@@ -30,7 +30,7 @@ npm install @npeersab/lexical-angular-ui
 | Peer dependency             | Version   |
 | --------------------------- | --------- |
 | `@angular/core`             | `^22.3.0` |
-| `@npeersab/lexical-angular` | `^0.0.1`  |
+| `@npeersab/lexical-angular` | `^0.1.0`  |
 | `lexical`                   | `^0.54.0` |
 | `@lexical/link`             | `^0.54.0` |
 | `@lexical/list`             | `^0.54.0` |

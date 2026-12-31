@@ -2,7 +2,7 @@
 
 A headless, structured-content WYSIWYG editor core for Angular, built on [Lexical](https://lexical.dev/).
 
-> **Status:** Milestone 2 (structured content). Tables, callouts, collapsible sections, images and embeds ship in the default node set. No toolbar/menus ship — those will live in a separate, optional package (`@npeersab/lexical-angular-ui`). The editable region carries minimal default styling (border, padding, focus ring), customizable via the `--la-border`, `--la-border-focus` and `--la-focus-ring` CSS variables.
+> **Status:** `0.1.0` — initial release. Rich text, lists, links, tables, callouts, collapsible sections, images and embeds ship in the default node set, with commands, undo/redo and HTML/JSON value channels. Toolbar and menus ship in the separate, optional package [`@npeersab/lexical-angular-ui`](../lexical-angular-ui/README.md). The editable region carries minimal default styling (border, padding, focus ring), customizable via the `--la-border`, `--la-border-focus` and `--la-focus-ring` CSS variables.
 
 ## What this does
 

@@ -38,8 +38,8 @@ import { handleToolbarFocusin, handleToolbarKeydown, syncToolbarTabStops } from 
  *
  * Positioning is `position: fixed` + `transform: translate(-50%,
  * calc(-100% - 8px))` — centered above the selection rect without measuring
- * the menu itself. Viewport clamping and the full keyboard/ARIA pass are M4
- * items (plan §9).
+ * the menu itself. The keyboard/ARIA toolbar pass has shipped; viewport
+ * clamping remains deferred (plan §9).
  */
 @Component({
   selector: 'la-bubble-menu',

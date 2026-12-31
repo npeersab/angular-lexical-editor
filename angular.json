@@ -95,7 +95,14 @@
           "builder": "@angular/build:library",
           "options": {
             "tsConfig": "projects/lexical-angular-core/tsconfig.lib.json",
-            "allowedNonPeerDependencies": ["dompurify"]
+            "allowedNonPeerDependencies": ["dompurify"],
+            "assets": [
+              {
+                "glob": "LICENSE",
+                "input": ".",
+                "output": "."
+              }
+            ]
           },
           "configurations": {
             "production": {},
@@ -136,6 +143,11 @@
                 "glob": "**/*",
                 "input": "projects/lexical-angular-ui/styles",
                 "output": "styles"
+              },
+              {
+                "glob": "LICENSE",
+                "input": ".",
+                "output": "."
               }
             ]
           },
