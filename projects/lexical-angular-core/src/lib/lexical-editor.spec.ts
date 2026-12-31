@@ -104,6 +104,21 @@ describe('LexicalEditorComponent', () => {
     expect(emitted).toBe(fixture.componentInstance.controller);
   });
 
+  it('exposes the editing surface as a labelled multiline textbox', () => {
+    const fixture = create();
+    // Lexical sets no ARIA attributes on the root — the component owns them.
+    const root = fixture.nativeElement.querySelector('.la-editor__content') as HTMLElement;
+    expect(root.getAttribute('role')).toBe('textbox');
+    expect(root.getAttribute('aria-multiline')).toBe('true');
+    expect(root.hasAttribute('aria-label')).toBe(false);
+
+    // `setInput` (not a direct property write): the component is OnPush, and
+    // only a real input-binding change marks its view dirty for re-check.
+    fixture.componentRef.setInput('ariaLabel', 'Article body');
+    fixture.detectChanges();
+    expect(root.getAttribute('aria-label')).toBe('Article body');
+  });
+
   it('writeValue imports HTML without echoing it back through onChange', async () => {
     const fixture = create();
     const component = fixture.componentInstance;

@@ -105,6 +105,16 @@ controller.destroy();
 }
 ```
 
+### Accessibility
+
+The editing surface renders as a `role="textbox"` with `aria-multiline="true"`
+(Lexical sets no ARIA attributes of its own — the component owns them). Give
+it an accessible name with `[ariaLabel]`:
+
+```html
+<la-editor [ariaLabel]="'Article body'" />
+```
+
 ## Structured content
 
 The default node set ships beyond rich text: **tables, callouts, collapsible

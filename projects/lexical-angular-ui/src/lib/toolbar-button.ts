@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  input,
+  viewChild,
+} from '@angular/core';
 import { type AnyLexicalCommand } from 'lexical';
 import { type LaEditorController } from '@npeersab/lexical-angular';
 
@@ -28,6 +35,7 @@ import { type LaEditorController } from '@npeersab/lexical-angular';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
+      #button
       type="button"
       class="la-toolbar-button"
       [class.la-toolbar-button--active]="pressed()"
@@ -99,6 +107,18 @@ export class LaToolbarButtonComponent {
   readonly disabled = input(false);
   /** Accessible name (aria-label + title); the projected content stays visible. */
   readonly label = input('');
+
+  private readonly buttonRef = viewChild.required<ElementRef<HTMLButtonElement>>('button');
+
+  /**
+   * Moves DOM focus to the button. The packaged toolbars use it to return
+   * focus to the disclosure button when the link editor popover closes —
+   * the popover's DOM (and its focused control) disappears with the
+   * popover, and focus would otherwise fall to the body.
+   */
+  focus(): void {
+    this.buttonRef().nativeElement.focus();
+  }
 
   protected readonly pressed = computed(() => {
     const override = this.active();

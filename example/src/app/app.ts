@@ -50,6 +50,9 @@ export class App {
    */
   protected readonly editorConfig: LaEditorConfig = { nodes: [BannerNode] };
 
+  /** Accessible name for the editing surface (the root is a labelled textbox). */
+  protected readonly articleBodyLabel = 'Article body';
+
   protected readonly activeMarks = computed(() => {
     const marks = this.controller()?.activeMarks();
     return marks !== undefined && marks.size > 0 ? [...marks].join(', ') : '(none)';

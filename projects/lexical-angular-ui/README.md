@@ -14,9 +14,10 @@ its own beyond presentation. That means:
 - the headless core stays swappable and testable without any of this;
 - you can ignore this package entirely and wire your own toolbar against the
   core (see the core README's _Controller + toolbar signals_);
-- these components carry only the accessibility basics (`role="toolbar"`,
-  `type="button"`, `aria-pressed`/`aria-label`) — a full a11y pass, themes and
-  keyboard navigation are planned for the next milestone.
+- these components carry the accessibility basics (`role="toolbar"`,
+  `type="button"`, `aria-pressed`/`aria-label`) plus WAI-ARIA APG toolbar
+  keyboard navigation (see _Keyboard navigation_ below) — prebuilt themes
+  are planned for the next milestone.
 
 ## Installation
 
@@ -104,6 +105,29 @@ It prefills from the selection's current link, formats bare input through
 `formatUrl` (bare domain → `https://`, email → `mailto:`), and Apply/Remove
 dispatch `TOGGLE_LINK_COMMAND`. URL safety is the core's job: dangerous
 schemes are neutralized on every DOM write/export.
+
+### Keyboard navigation
+
+`<la-toolbar>` and `<la-bubble-menu>` follow the [WAI-ARIA Authoring
+Practices toolbar pattern](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/):
+
+- The toolbar is a **single tab stop** (roving tabindex): Tab lands on it
+  once, arrow keys move between the buttons. Disabled buttons (undo/redo
+  with no history) are skipped, and the tab stop self-heals whenever the
+  enabled set changes — it is never stranded on a disabled button, so Tab
+  always reaches the toolbar.
+- **Arrow keys** (←/→/↑/↓) move focus with wrap-around; **Home**/**End**
+  jump to the ends.
+- The link editor popover is outside arrow-key navigation: its input keeps
+  its own cursor keys, and its buttons keep their natural tab order.
+- Closing the link popover restores focus to where it belongs: the Link
+  disclosure button (toolbar — it persists), or the editor root (bubble
+  menu — the menu normally hides on close, and Lexical restores the
+  in-editor selection when the root is focused again).
+
+The `<la-toolbar-button>` primitive itself has no keyboard contract — custom
+toolbars built from it keep native Tab behavior unless they adopt the same
+pattern.
 
 ## Theming
 

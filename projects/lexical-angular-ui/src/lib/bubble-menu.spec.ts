@@ -19,6 +19,12 @@ describe('LaBubbleMenuComponent', () => {
     fixture = TestBed.createComponent(LaBubbleMenuComponent);
     component = fixture.componentInstance;
     host = document.createElement('div');
+    // The real `<la-editor>` root is contenteditable (its template provides
+    // the attribute; Lexical's `setRootElement` only styles the element).
+    // The spec harness must mirror that precondition — without it the root
+    // is not script-focusable and the focus-restoration specs cannot assert
+    // what they pin.
+    host.contentEditable = 'true';
     // The editor sits inside a short scrollable box so the reposition spec
     // can move the selection's rect with a real scroll. With the one-paragraph
     // default content the box never overflows, so the other specs are
@@ -46,6 +52,9 @@ describe('LaBubbleMenuComponent', () => {
     controller.destroy();
     scroller.remove();
     outside.remove();
+    // The keyboard-nav specs attach the fixture root to the document; the
+    // remove() is a no-op for the others.
+    fixture.nativeElement.remove();
     fixture.destroy();
   });
 
@@ -370,4 +379,91 @@ describe('LaBubbleMenuComponent', () => {
     expect(docRemove).toHaveBeenCalledWith('selectionchange', refs.selectionchange);
     expect(offUpdates[1]).toHaveBeenCalledTimes(1);
   });
+
+  // --- Keyboard support (APG toolbar pattern) --------------------------------
+
+  it('is a single tab stop with arrow-key navigation', async () => {
+    selectEditorText();
+    await selectionPass();
+    fixture.detectChanges();
+    // Let the tab-stop seed effect run (it rides the visibility signal and
+    // the menu element query).
+    await fixture.whenStable();
+    fixture.detectChanges();
+    document.body.appendChild(fixture.nativeElement);
+
+    const menuButton = (label: string): HTMLButtonElement => {
+      const found = fixture.nativeElement.querySelector(`button[aria-label="${label}"]`);
+      if (found === null) {
+        throw new Error(`no button labelled "${label}"`);
+      }
+      return found as HTMLButtonElement;
+    };
+    const root = fixture.nativeElement as HTMLElement;
+    const tabStops = (): HTMLButtonElement[] =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('la-toolbar-button button')).filter(
+        (b) => b.tabIndex === 0,
+      );
+
+    // Seeded when the menu appears: one stop on the first button.
+    expect(tabStops().length).toBe(1);
+    expect(tabStops()[0].getAttribute('aria-label')).toBe('Bold');
+
+    const pressKey = (key: string, from: HTMLElement): void => {
+      from.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    };
+
+    menuButton('Bold').focus();
+    pressKey('ArrowRight', menuButton('Bold'));
+    expect(document.activeElement).toBe(menuButton('Italic'));
+    expect(menuButton('Italic').tabIndex).toBe(0);
+    expect(menuButton('Bold').tabIndex).toBe(-1);
+
+    // Wrap + End jump.
+    pressKey('ArrowLeft', menuButton('Italic'));
+    pressKey('ArrowLeft', menuButton('Bold'));
+    expect(document.activeElement).toBe(menuButton('Link'));
+    pressKey('Home', menuButton('Link'));
+    expect(document.activeElement).toBe(menuButton('Bold'));
+  });
+
+  it('returns focus to the editor root when the popover closes', async () => {
+    selectEditorText();
+    await selectionPass();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    document.body.appendChild(fixture.nativeElement);
+
+    const linkButton = fixture.nativeElement.querySelector(
+      'button[aria-label="Link"]',
+    ) as HTMLButtonElement;
+    linkButton.click();
+    fixture.detectChanges();
+    // The popover's input autofocuses — it owns focus + the DOM selection
+    // while open.
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('input');
+    expect(document.activeElement).toBe(input);
+
+    closeViaCross();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('la-link-editor')).toBeNull();
+    // The close re-resolves against the DOM selection (inside the input, so
+    // outside the editor) — the menu hides — and focus lands back on the
+    // editor root, where Lexical restores the selection on focus.
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(host);
+  });
+
+  /** Click the popover's ✕ (the consumer-side close path). */
+  function closeViaCross(): void {
+    const close = fixture.nativeElement.querySelector(
+      'button[aria-label="Close link editor"]',
+    ) as HTMLButtonElement;
+    expect(close).toBeTruthy();
+    close.click();
+  }
 });

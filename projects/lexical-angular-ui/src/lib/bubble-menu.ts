@@ -1,15 +1,19 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  afterRenderEffect,
   effect,
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { FORMAT_TEXT_COMMAND } from 'lexical';
 import { type LaEditorController } from '@npeersab/lexical-angular';
 import { LaLinkEditorComponent } from './link-editor';
 import { LaToolbarButtonComponent } from './toolbar-button';
+import { handleToolbarFocusin, handleToolbarKeydown, syncToolbarTabStops } from './toolbar-nav';
 
 /**
  * The bubble (floating) menu: appears above a non-collapsed selection inside
@@ -45,11 +49,14 @@ import { LaToolbarButtonComponent } from './toolbar-button';
   template: `
     @if (visible()) {
       <div
+        #menuEl
         class="la-bubble-menu"
         role="toolbar"
         aria-label="Text formatting"
         [style.left.px]="position().left"
         [style.top.px]="position().top"
+        (keydown)="onToolbarKeydown($event)"
+        (focusin)="onToolbarFocusin($event)"
       >
         <la-toolbar-button
           [controller]="controller()"
@@ -134,15 +141,43 @@ import { LaToolbarButtonComponent } from './toolbar-button';
 export class LaBubbleMenuComponent {
   readonly controller = input<LaEditorController | undefined>(undefined);
 
+  private readonly menuEl = viewChild<ElementRef<HTMLElement>>('menuEl');
+
   protected readonly formatCommand = FORMAT_TEXT_COMMAND;
 
   private readonly visible = signal(false);
   private readonly position = signal({ left: 0, top: 0 });
   private readonly linkOpen = signal(false);
 
-  protected readonly toggleLinkEditor = (): void => this.setLinkOpen(!this.linkOpen());
+  protected readonly toggleLinkEditor = (): void => {
+    const open = !this.linkOpen();
+    this.setLinkOpen(open);
+    if (!open) {
+      this.focusEditorRoot();
+    }
+  };
 
-  protected readonly closeLinkEditor = (): void => this.setLinkOpen(false);
+  /**
+   * Closes the popover from its own side (Apply/Remove/Escape/✕).
+   */
+  protected readonly closeLinkEditor = (): void => {
+    this.setLinkOpen(false);
+    this.focusEditorRoot();
+  };
+
+  /**
+   * Returns focus to the editor root when the popover closes. The input
+   * held focus and the DOM selection while open, and the close re-resolves
+   * visibility against that selection — so the menu normally hides here and
+   * "return focus to the trigger" would be meaningless (the trigger
+   * disappears with it). Focusing the root lands keyboard users back on
+   * their text: Lexical restores the in-editor selection on focus (the
+   * "restore on focus" path), and the menu re-shows above it by its own
+   * visibility rules.
+   */
+  private focusEditorRoot(): void {
+    this.controller()?.editor.getRootElement()?.focus();
+  }
 
   /**
    * Open or close the link popover. On close, re-resolve visibility
@@ -190,6 +225,30 @@ export class LaBubbleMenuComponent {
         document.removeEventListener('selectionchange', this.sync);
       });
     });
+
+    // Roving tab stop (APG toolbar pattern): seeded when the menu appears.
+    // `afterRenderEffect` — the seed reads and writes DOM state (tabIndex),
+    // so it must run once the menu's buttons are on screen; a plain effect
+    // can overtake the template bindings that produce them. The menu's
+    // buttons are never disabled, so no self-healing is needed beyond this
+    // seed and the focus-follow sync.
+    afterRenderEffect(() => {
+      if (this.visible()) {
+        syncToolbarTabStops(this.menuEl()?.nativeElement);
+      }
+    });
+  }
+
+  // --- Keyboard support (APG toolbar pattern) --------------------------------
+
+  /** Arrow/Home/End navigation between the menu's buttons. */
+  protected onToolbarKeydown(event: KeyboardEvent): void {
+    handleToolbarKeydown(event, this.menuEl()?.nativeElement);
+  }
+
+  /** The roving tab stop follows focus inside the menu. */
+  protected onToolbarFocusin(event: FocusEvent): void {
+    handleToolbarFocusin(event, this.menuEl()?.nativeElement);
   }
 
   /**

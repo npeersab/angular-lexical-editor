@@ -36,6 +36,7 @@
 
   <la-editor
     [config]="editorConfig"
+    [ariaLabel]="articleBodyLabel"
     (ready)="controller.set($event)"
     [ngModel]="content()"
     (ngModelChange)="content.set($event)"

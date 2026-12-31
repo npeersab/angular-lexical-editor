@@ -45,7 +45,15 @@ import { LaEditorController, type LaEditorConfig } from './editor.controller';
     },
   ],
   template: `
-    <div #root class="la-editor__content" contenteditable="true" (blur)="handleBlur()"></div>
+    <div
+      #root
+      class="la-editor__content"
+      contenteditable="true"
+      role="textbox"
+      aria-multiline="true"
+      [attr.aria-label]="ariaLabel ?? null"
+      (blur)="handleBlur()"
+    ></div>
   `,
   styles: `
     :host {
@@ -72,6 +80,13 @@ export class LexicalEditorComponent implements OnInit, OnDestroy, ControlValueAc
 
   /** Editor configuration — fixed at init (see class docs). */
   @Input() config: LaEditorConfig = {};
+
+  /**
+   * Accessible name for the editing surface. The root is a `role="textbox"`
+   * multiline control (Lexical sets no ARIA attributes of its own); give it
+   * a label so screen readers announce what is being edited.
+   */
+  @Input() ariaLabel: string | undefined;
 
   /** Emits the controller once the editor is mounted and its signals are live. */
   @Output()

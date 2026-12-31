@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  effect,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {
   $createParagraphNode,
   $findMatchingParent,
@@ -26,6 +35,7 @@ import { $setBlocksType } from '@lexical/selection';
 import { type LaEditorController } from '@npeersab/lexical-angular';
 import { LaLinkEditorComponent } from './link-editor';
 import { LaToolbarButtonComponent } from './toolbar-button';
+import { handleToolbarFocusin, handleToolbarKeydown, syncToolbarTabStops } from './toolbar-nav';
 
 /**
  * The default toolbar: a ready-to-use, styled toolbar built on the
@@ -50,7 +60,14 @@ import { LaToolbarButtonComponent } from './toolbar-button';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LaToolbarButtonComponent, LaLinkEditorComponent],
   template: `
-    <div class="la-toolbar" role="toolbar" aria-label="Formatting options">
+    <div
+      #toolbarEl
+      class="la-toolbar"
+      role="toolbar"
+      aria-label="Formatting options"
+      (keydown)="onToolbarKeydown($event)"
+      (focusin)="onToolbarFocusin($event)"
+    >
       <div class="la-toolbar__group">
         <la-toolbar-button
           [controller]="controller()"
@@ -164,6 +181,7 @@ import { LaToolbarButtonComponent } from './toolbar-button';
 
       <div class="la-toolbar__group">
         <la-toolbar-button
+          #linkButton
           [controller]="controller()"
           [handler]="toggleLinkEditor"
           mark="link"
@@ -172,13 +190,13 @@ import { LaToolbarButtonComponent } from './toolbar-button';
           >🔗 Link</la-toolbar-button
         >
       </div>
-
-      @if (linkOpen()) {
-        <div class="la-toolbar__link-popover">
-          <la-link-editor [controller]="controller()" (close)="linkOpen.set(false)" />
-        </div>
-      }
     </div>
+
+    @if (linkOpen()) {
+      <div class="la-toolbar__link-popover">
+        <la-link-editor [controller]="controller()" (close)="onLinkEditorClose()" />
+      </div>
+    }
   `,
   styles: `
     :host {
@@ -215,6 +233,9 @@ import { LaToolbarButtonComponent } from './toolbar-button';
 })
 export class LaToolbarComponent {
   readonly controller = input<LaEditorController | undefined>(undefined);
+
+  private readonly toolbarEl = viewChild<ElementRef<HTMLElement>>('toolbarEl');
+  private readonly linkButton = viewChild<LaToolbarButtonComponent>('linkButton');
 
   protected readonly undoCommand = UNDO_COMMAND;
   protected readonly redoCommand = REDO_COMMAND;
@@ -255,6 +276,34 @@ export class LaToolbarComponent {
       });
       onCleanup(off);
     });
+
+    // Roving tab stop (APG toolbar pattern): seeded after first render and
+    // re-resolved whenever the controller or the history signals change —
+    // Undo/Redo toggling `disabled` must never strand the stop on a
+    // disabled button, or Tab would skip the whole toolbar.
+    //
+    // `afterRenderEffect`, not `effect`: the sync reads the `disabled` state
+    // the template bindings produce, and a plain effect can overtake those
+    // bindings within a tick — seeding or healing against a stale DOM would
+    // strand the stop exactly when this is supposed to prevent it.
+    afterRenderEffect(() => {
+      const controller = this.controller();
+      controller?.canUndo();
+      controller?.canRedo();
+      syncToolbarTabStops(this.toolbarEl()?.nativeElement);
+    });
+  }
+
+  // --- Keyboard support (APG toolbar pattern) --------------------------------
+
+  /** Arrow/Home/End navigation between the toolbar's buttons. */
+  protected onToolbarKeydown(event: KeyboardEvent): void {
+    handleToolbarKeydown(event, this.toolbarEl()?.nativeElement);
+  }
+
+  /** The roving tab stop follows focus inside the toolbar. */
+  protected onToolbarFocusin(event: FocusEvent): void {
+    handleToolbarFocusin(event, this.toolbarEl()?.nativeElement);
   }
 
   protected readonly isHeading = (tag: HeadingTagType): boolean => this.headingTag() === tag;
@@ -299,5 +348,26 @@ export class LaToolbarComponent {
 
   // --- Link ------------------------------------------------------------------
 
-  protected readonly toggleLinkEditor = (): void => this.linkOpen.update((open) => !open);
+  protected readonly toggleLinkEditor = (): void => {
+    const open = !this.linkOpen();
+    this.linkOpen.set(open);
+    if (!open) {
+      this.focusLinkButton();
+    }
+  };
+
+  /**
+   * Closes the popover from its own side (Apply/Remove/Escape/✕) and returns
+   * focus to the disclosure button: the popover's DOM — with its focused
+   * control — disappears with `linkOpen`, and focus would otherwise fall to
+   * the body.
+   */
+  protected onLinkEditorClose(): void {
+    this.linkOpen.set(false);
+    this.focusLinkButton();
+  }
+
+  private focusLinkButton(): void {
+    this.linkButton()?.focus();
+  }
 }
